@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ambulance</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+      .tab { padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; background: rgba(255,255,255,0.03); }
+      .tab.active { background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+      .card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: #0f1729; }
+      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .muted { color: var(--muted); }
+      .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); font-size: .85rem; color: var(--text); }
+      .tag.type { border-color: #3a4d85; background: rgba(79,124,255,0.12); }
+      .tag.location { border-color: #2a6b71; background: rgba(36,200,219,0.12); }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div style="display:flex; justify-content: space-between; align-items:center; gap:12px;">
+        <h1>Ambulance <span id="amb-id">{{ amb_id }}</span></h1>
+        <div style="display:flex; gap:8px;">
+          <a href="/ambulances" class="btn-link">Back</a>
+          <a id="open-day" class="btn-link" href="/schedule">Open Daily Schedule</a>
+        </div>
+      </div>
+
+      <div id="summary" class="tags" style="margin-bottom:8px;"></div>
+
+      <div id="tabs" class="tabs"></div>
+
+      <div id="day-list" class="grid"></div>
+    </div>
+
+    <script>
+      const ambId = {{ amb_id|tojson }};
+      const today = new Date();
+      function fmtDate(d) { return d.toISOString().slice(0,10); }
+      function addDays(d, n) { const dd = new Date(d); dd.setDate(dd.getDate()+n); return dd; }
+
+      async function fetchAmbulance(id) {
+        const res = await fetch(`/api/ambulances/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error('Not found');
+        return res.json();
+      }
+
+      async function fetchSchedule(id, start, days=7) {
+        const res = await fetch(`/api/ambulances/${encodeURIComponent(id)}/schedule?start=${encodeURIComponent(start)}&days=${days}`);
+        if (!res.ok) throw new Error('Failed');
+        return res.json();
+      }
+
+      function assignmentCard(a) {
+        const delayed = a.delayed ? '<span class="tag">Delayed</span>' : '';
+        const tags = (a.booking_service_tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <h3 style="margin:0;">Booking #${a.booking_id}</h3>
+              ${delayed}
+            </div>
+            <div class="muted">${a.start_time} → ${a.end_time} <span class="muted">(requested ${a.requested_start})</span></div>
+            <div class="muted">${a.pickup_location_postal || ''} → ${a.dropoff_location_postal || ''}</div>
+            <div class="tags">${tags}</div>
+          </div>
+        `;
+      }
+
+      function renderTabs(rangeStart, days) {
+        const tabs = document.getElementById('tabs');
+        tabs.innerHTML = '';
+        for (let i=0;i<days;i++) {
+          const d = addDays(new Date(rangeStart), i);
+          const ds = fmtDate(d);
+          const el = document.createElement('button');
+          el.className = 'tab';
+          el.textContent = ds;
+          el.dataset.date = ds;
+          el.addEventListener('click', () => selectDate(ds));
+          tabs.appendChild(el);
+        }
+      }
+
+      function activateTab(ds) {
+        for (const b of document.querySelectorAll('.tab')) {
+          b.classList.toggle('active', b.dataset.date === ds);
+        }
+      }
+
+      let lastData = null;
+      function renderDay(ds) {
+        if (!lastData) return;
+        const day = (lastData.dates || []).find(x => x.date === ds) || { assignments: [], busy_minutes: 0 };
+        const list = document.getElementById('day-list');
+        const items = day.assignments || [];
+        list.innerHTML = items.length ? items.map(assignmentCard).join('') : `<div class="muted">No bookings</div>`;
+      }
+
+      async function selectDate(ds) {
+        activateTab(ds);
+        renderDay(ds);
+        const openBtn = document.getElementById('open-day');
+        openBtn.href = `/schedule?date=${encodeURIComponent(ds)}#${encodeURIComponent(ambId)}`;
+      }
+
+      async function init() {
+        const amb = await fetchAmbulance(ambId);
+        const features = (amb.features || []).map(f => `<span class="tag">${String(f).replaceAll('_',' ')}</span>`).join('');
+        document.getElementById('summary').innerHTML = `
+          <span class="tag type">${amb.type}</span>
+          <span class="tag location">${amb.location}</span>
+          ${amb.base_postal ? `<span class="tag">📍 ${amb.base_postal}</span>` : ''}
+          ${features}
+        `;
+        const start = new URLSearchParams(location.search).get('start') || fmtDate(today);
+        const days = 7;
+        lastData = await fetchSchedule(ambId, start, days);
+        renderTabs(start, days);
+        await selectDate(start);
+      }
+
+      init().catch(err => { console.error(err); alert('Failed to load ambulance'); });
+    </script>
+  </body>
+  </html>
+
+

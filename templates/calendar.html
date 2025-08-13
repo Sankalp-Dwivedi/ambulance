@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calendar</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+    <style>
+      /* Light Google Calendar-like styling within app theme */
+      .fc .fc-toolbar-title { font-size: 1.25rem; }
+      .fc-theme-standard .fc-scrollgrid { border-color: var(--border); }
+      .fc .fc-button { border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .fc .fc-button:disabled { opacity: .6; }
+      .fc .fc-daygrid-day, .fc .fc-timegrid-slot { background: rgba(255,255,255,0.02); }
+      .fc .fc-col-header-cell { background: rgba(255,255,255,0.04); }
+      .fc .fc-event { border-radius: 8px; border: 1px solid var(--border); }
+      .fc .fc-event, .fc .fc-event-title { opacity: 1; }
+      .toolbar { display:flex; justify-content: space-between; align-items:center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .muted { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="toolbar">
+        <h1 style="margin:0;">Calendar</h1>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <a href="/" class="btn-link">Home</a>
+          <a href="/schedule" class="btn-link">Daily Schedule</a>
+        </div>
+      </div>
+
+      <div id="calendar"></div>
+      <div class="muted" style="margin-top:8px">Tip: Drag to move, resize to change duration. Click to open booking.</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script>
+      function isoToLocal(date) {
+        return date;
+      }
+
+      document.addEventListener('DOMContentLoaded', function() {
+        // Request notification permission for reminders
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+
+        const reminderIndex = new Map(); // bookingId -> timeoutId
+
+        function scheduleReminder(event) {
+          try {
+            const id = event.id;
+            if (!id || !event.start) return;
+            if (reminderIndex.has(id)) {
+              clearTimeout(reminderIndex.get(id));
+              reminderIndex.delete(id);
+            }
+            const start = new Date(event.start);
+            const when = new Date(start.getTime() - 15 * 60 * 1000);
+            const delay = when.getTime() - Date.now();
+            if (delay <= 0) return; // too soon in the past
+            if ('Notification' in window && Notification.permission === 'granted') {
+              const timeoutId = setTimeout(() => {
+                const title = `Ambulance booking #${id}`;
+                const props = event.extendedProps || {};
+                const body = `Ambulance: ${props.ambulance_id || 'Unassigned'} | Starts at ${start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}`;
+                try { new Notification(title, { body }); } catch (e) {}
+              }, delay);
+              reminderIndex.set(id, timeoutId);
+            }
+          } catch (e) { console.error(e); }
+        }
+
+        const params = new URLSearchParams(location.search);
+        const initialDateParam = params.get('date');
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+          initialView: 'timeGridWeek',
+          initialDate: initialDateParam || undefined,
+          headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
+          },
+          nowIndicator: true,
+          selectable: true,
+          editable: true,
+          droppable: false,
+          eventOverlap: true,
+          slotMinTime: '06:00:00',
+          slotMaxTime: '22:00:00',
+          eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+          events: async (info, success, failure) => {
+            try {
+              const url = `/api/calendar/events?start=${encodeURIComponent(info.startStr)}&end=${encodeURIComponent(info.endStr)}`;
+              const res = await fetch(url);
+              const data = await res.json();
+              if (!Array.isArray(data)) {
+                console.warn('Events feed returned non-array', data);
+                success([]);
+                return;
+              }
+              success(data);
+              // Schedule reminders for loaded range
+              setTimeout(() => {
+                try {
+                  calendar.getEvents().forEach(scheduleReminder);
+                } catch (e) {}
+              }, 0);
+            } catch (e) {
+              console.error(e);
+              failure(e);
+            }
+          },
+          eventDrop: async (info) => {
+            try {
+              const id = info.event.id;
+              const start = info.event.startStr;
+              const end = info.event.endStr;
+              const res = await fetch(`/api/calendar/events/${encodeURIComponent(id)}/move`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ start, end })
+              });
+              const data = await res.json();
+              if (!data.ok) throw new Error('Update failed');
+            } catch (e) {
+              console.error(e); info.revert();
+            }
+          },
+          eventResize: async (info) => {
+            try {
+              const id = info.event.id;
+              const start = info.event.startStr;
+              const end = info.event.endStr;
+              const res = await fetch(`/api/calendar/events/${encodeURIComponent(id)}/move`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ start, end })
+              });
+              const data = await res.json();
+              if (!data.ok) throw new Error('Resize failed');
+              scheduleReminder(info.event);
+            } catch (e) {
+              console.error(e); info.revert();
+            }
+          },
+          eventClick: (info) => {
+            const id = info.event.id;
+            const props = info.event.extendedProps || {};
+            const details = [
+              `Ambulance: ${props.ambulance_id || ''}`,
+              `Requested: ${props.requested_start || ''}`,
+              `Tags: ${(props.booking_service_tags||[]).join(', ')}`
+            ].join('\n');
+            const menu = confirm(details + '\n\nOK: Download ICS\nCancel: View daily schedule');
+            if (menu) {
+              window.open(`/api/bookings/${encodeURIComponent(id)}/calendar.ics`, '_blank');
+            } else {
+              // Open the daily schedule anchored to the ambulance
+              const d = info.event.startStr.split('T')[0];
+              const amb = props.ambulance_id || '';
+              const hash = amb ? `#${encodeURIComponent(amb)}` : '';
+              window.open(`/schedule?date=${encodeURIComponent(d)}${hash}`, '_blank');
+            }
+          },
+          select: async (selectionInfo) => {
+            // Prefill new booking flow using index form in a new tab
+            const start = selectionInfo.startStr;
+            try {
+              const d = start.split('T')[0];
+              const t = start.split('T')[1]?.slice(0,5) || '09:00';
+              const url = `/?prefill_date=${encodeURIComponent(d)}&prefill_time=${encodeURIComponent(t)}`;
+              window.open(url, '_blank');
+            } catch (e) {
+              window.open('/', '_blank');
+            }
+          },
+          eventDidMount: function(info) {
+            // Ensure pointer cursor and visible title
+            if (info.el) {
+              info.el.style.cursor = 'pointer';
+            }
+          }
+        });
+
+        calendar.render();
+
+        // If there's no ?date=, try to jump to the most recent booking date
+        (async function alignToLatestBooking() {
+          if (initialDateParam) return;
+          try {
+            const res = await fetch('/api/bookings?limit=1');
+            const data = await res.json();
+            const items = data.bookings || [];
+            const req = items[0]?.request_json || {};
+            const d = req.date_of_booking;
+            if (d) {
+              calendar.gotoDate(d);
+            }
+          } catch (e) {}
+        })();
+
+        // Auto-refresh events every 60s to include new bookings
+        setInterval(() => {
+          try {
+            calendar.refetchEvents();
+          } catch (e) {}
+        }, 60000);
+      });
+    </script>
+  </body>
+  </html>
+
+

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ambulances</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+      .card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: #0f1729; }
+      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .muted { color: var(--muted); }
+      .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); font-size: .85rem; color: var(--text); }
+      .tag.type { border-color: #3a4d85; background: rgba(79,124,255,0.12); }
+      .tag.location { border-color: #2a6b71; background: rgba(36,200,219,0.12); }
+      .filters { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items:end; }
+      .toolbar { display:flex; gap:8px; justify-content: space-between; align-items:center; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="toolbar">
+        <h1 style="margin:0;">Ambulances</h1>
+        <div style="display:flex; gap:8px;">
+          <a href="/schedule" class="btn-link">Schedule</a>
+          <a href="/" class="btn-link">Home</a>
+        </div>
+      </div>
+      <div id="filters" class="filters" style="margin: 12px 0;">
+        <div>
+          <label>Location</label>
+          <select id="filter-location">
+            <option value="">All</option>
+            <option>Central Singapore</option>
+            <option>North Singapore</option>
+            <option>East Singapore</option>
+            <option>West Singapore</option>
+          </select>
+        </div>
+        <div>
+          <label>Type</label>
+          <select id="filter-type">
+            <option value="">All</option>
+            <option value="small">small</option>
+            <option value="oxygen_support">oxygen_support</option>
+            <option value="pregnancy_support">pregnancy_support</option>
+            <option value="psychiatric_support">psychiatric_support</option>
+          </select>
+        </div>
+        <div>
+          <label>Feature</label>
+          <select id="filter-feature">
+            <option value="">Any</option>
+            <option value="basic_support">basic_support</option>
+            <option value="oxygen_supply">oxygen_supply</option>
+            <option value="maternity_support">maternity_support</option>
+            <option value="psychiatric_case_ready">psychiatric_case_ready</option>
+          </select>
+        </div>
+        <div>
+          <button id="apply-filters" type="button">Apply Filters</button>
+        </div>
+      </div>
+
+      <div id="list" class="grid"></div>
+    </div>
+
+    <script>
+      async function fetchAmbulances(params = {}) {
+        const query = new URLSearchParams(params);
+        const res = await fetch(`/api/ambulances?${query}`);
+        if (!res.ok) throw new Error('Failed');
+        return res.json();
+      }
+
+      function card(a) {
+        const features = (a.features || []).map(f => `<span class="tag">${String(f).replaceAll('_',' ')}</span>`).join('');
+        return `
+          <div class="card">
+            <h3 style="margin:0 0 6px 0;">${a.id}</h3>
+            <div class="tags"><span class="tag type">${a.type}</span><span class="tag location">${a.location}</span>${a.base_postal ? `<span class="tag">📍 ${a.base_postal}</span>` : ''}</div>
+            <div class="tags">${features}</div>
+            <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end;">
+              <a class="btn-link" href="/ambulances/${a.id}">View Schedule</a>
+            </div>
+          </div>
+        `;
+      }
+
+      async function load() {
+        const params = {
+          location: document.getElementById('filter-location').value || '',
+          type: document.getElementById('filter-type').value || '',
+          feature: document.getElementById('filter-feature').value || ''
+        };
+        Object.keys(params).forEach(k => { if (!params[k]) delete params[k]; });
+        const data = await fetchAmbulances(params);
+        const list = document.getElementById('list');
+        list.innerHTML = (data.ambulances || []).map(card).join('');
+      }
+
+      document.getElementById('apply-filters').addEventListener('click', load);
+      load().catch(err => { console.error(err); });
+    </script>
+  </body>
+  </html>
+
+

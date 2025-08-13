@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ambulance Pricing</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .action-bar { display:flex; gap:8px; align-items:center; justify-content: space-between; margin-top: 12px; flex-wrap: wrap; }
+      .action-group { display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
+      .alt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 8px; }
+      .card.alt { padding: 12px; }
+      .card.alt.selected { border-color: #3a4d85; background: rgba(79,124,255,0.12); box-shadow: 0 0 0 2px rgba(79,124,255,0.35); }
+      .card.alt h4 { margin: 0 0 6px 0; font-size: 16px; }
+      .card.alt .muted { font-size: .9rem; }
+      .card.alt .row { justify-content: space-between; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="row" style="justify-content: space-between; align-items:center; margin-bottom:8px;">
+        <h1 style="margin:0;">Ambulance Pricing & Booking</h1>
+        <div class="action-group">
+          <a href="/calendar" class="btn-link">Calendar</a>
+          <a href="/schedule" class="btn-link">Schedule</a>
+          <a href="/ambulances" class="btn-link">Ambulances</a>
+        </div>
+      </div>
+      <form id="booking-form">
+        <section class="grid">
+          <div>
+            <label>Date of booking</label>
+            <input type="date" name="date_of_booking" required />
+          </div>
+          <div>
+            <label>Time of booking</label>
+            <input type="time" name="time_of_booking" required />
+          </div>
+          <div>
+            <label>Pickup postal</label>
+            <input type="text" name="pickup_location_postal" />
+          </div>
+          <div>
+            <label>Dropoff postal</label>
+            <input type="text" name="dropoff_location_postal" />
+          </div>
+          <div>
+            <label>Patient weight (kg)</label>
+            <input type="number" name="patient_body_weight_kg" min="0" step="1" />
+          </div>
+          <div>
+            <label>Service type</label>
+            <select name="service_type" required>
+              <option value="one_way_ae">One-way A&amp;E</option>
+              <option value="one_way_discharge_transfer">One-way Discharge/Transfer</option>
+              <option value="two_way_tcu">Two-way TCU</option>
+            </select>
+          </div>
+          <div>
+            <label>Trip type</label>
+            <select name="trip_type" required>
+              <option value="one_way">One-way</option>
+              <option value="two_way">Two-way</option>
+            </select>
+          </div>
+        </section>
+
+        <fieldset>
+          <legend>Additional requirements</legend>
+            <div class="grid">
+            <div>
+              <label>Oxygen (liters)</label>
+              <input type="number" name="oxygen_liters" min="0" step="1" />
+            </div>
+            <div>
+              <label>Waiting time (minutes)</label>
+              <input type="number" name="waiting_time_minutes" min="0" step="1" />
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="resuscitation_needed" /> Resuscitation needed
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="psychiatric_case" /> Psychiatric case
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="lift_landing_or_suction" /> Lift &amp; Landing or Suction required
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="special_care_terminal_discharge" /> Special care / Terminal discharge
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="escort_service" /> Escort service (min 2 hrs)
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="staircase_carry" /> Staircase carry
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="bariatric_support" /> Bariatric support
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="hospital_to_airport_or_seaport" /> Hospital to airport / seaport
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="case_cancellation_upon_arrival" /> Case cancellation upon arrival
+              </label>
+            </div>
+            <div>
+              <label>
+                <input type="checkbox" name="case_cancellation_before_arrival" /> Case cancellation before arrival
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="action-bar">
+          <div class="action-group">
+            <button id="recommend-btn" type="button">Check Availability</button>
+            <button type="submit">Calculate</button>
+            <button id="book-btn" type="button">Book Ambulance</button>
+          </div>
+          <div class="action-group">
+            <a href="/calendar" class="btn-link">Open Calendar</a>
+            <a href="/schedule" class="btn-link">Open Schedule</a>
+            <a href="/ambulances" class="btn-link">View Ambulances</a>
+          </div>
+        </div>
+        
+        <!-- <p style="opacity:.7;font-size:.9rem">Pricing model: Uses <code>ambulance_pricing.json</code>.</p> -->
+      </form>
+
+
+      <h2>Results</h2>
+      <div id="result-cards" class="cards-grid"></div>
+      <h2>Output JSON</h2>
+      <pre id="output">{}</pre>
+    </div>
+
+    <script>
+      function getFormData(form) {
+        const fd = new FormData(form);
+        const getNum = (v) => {
+          if (v === null || v === undefined || v === "") return undefined;
+          const n = Number(v);
+          return Number.isFinite(n) ? n : undefined;
+        };
+        return {
+          patient_name: fd.get("patient_name") || undefined,
+          date_of_booking: fd.get("date_of_booking") || undefined,
+          time_of_booking: fd.get("time_of_booking") || undefined,
+          pickup_location_postal: fd.get("pickup_location_postal") || undefined,
+          dropoff_location_postal: fd.get("dropoff_location_postal") || undefined,
+          patient_body_weight_kg: getNum(fd.get("patient_body_weight_kg")),
+          service_type: fd.get("service_type") || undefined,
+          trip_type: fd.get("trip_type") || undefined,
+            additional_requirements: {
+            oxygen_liters: getNum(fd.get("oxygen_liters")),
+            waiting_time_minutes: getNum(fd.get("waiting_time_minutes")),
+            resuscitation_needed: fd.get("resuscitation_needed") === "on",
+            psychiatric_case: fd.get("psychiatric_case") === "on",
+            lift_landing: fd.get("lift_landing_or_suction") === "on",
+            suction_required: fd.get("lift_landing_or_suction") === "on",
+            special_care: fd.get("special_care_terminal_discharge") === "on",
+            terminal_discharge: fd.get("special_care_terminal_discharge") === "on",
+            escort_service: fd.get("escort_service") === "on",
+              hospital_to_airport_or_seaport: fd.get("hospital_to_airport_or_seaport") === "on",
+            staircase_carry: fd.get("staircase_carry") === "on",
+            bariatric_support: fd.get("bariatric_support") === "on",
+              case_cancellation_upon_arrival: fd.get("case_cancellation_upon_arrival") === "on",
+              case_cancellation_before_arrival: fd.get("case_cancellation_before_arrival") === "on",
+          },
+        };
+      }
+
+      // --- UI helpers: cards ---
+      const money = (v) => (typeof v === "number" ? `$ ${v.toFixed(0)}` : String(v));
+      const humanize = (k) => String(k || "").replaceAll("_"," ").replace(/\b\w/g, s => s.toUpperCase());
+      let lastPrice = null;
+      let lastAvailability = null;
+
+      function priceCard(d) {
+        const bd = d.breakdown || {};
+        const base = bd.base_fare;
+        const rows = Object.entries(bd)
+          .filter(([k]) => k !== "base_fare")
+          .map(([k,v]) => {
+            let amount = v;
+            let sub = "";
+            if (v && typeof v === 'object') {
+              if (typeof v.amount === 'number') amount = v.amount;
+              else if (typeof v.applied_amount === 'number') amount = v.applied_amount;
+              else amount = '-';
+              if (typeof v.unit_price === 'number' && typeof v.quantity !== 'undefined') {
+                sub = `<div class="muted">${money(v.unit_price)} × ${v.quantity}</div>`;
+              } else if (v.note) {
+                sub = `<div class="muted">${v.note}</div>`;
+              }
+            }
+            return `<tr><td>${humanize(k)}${sub}</td><td>${money(amount)}</td></tr>`;
+          }).join('');
+        const tags = [];
+        if (d.actions?.base_fare_key) tags.push(`<span class="tag type">${humanize(d.actions.base_fare_key)}</span>`);
+        if (d.actions?.time_slot) tags.push(`<span class="tag">${humanize(d.actions.time_slot)}</span>`);
+        if (d.pricing_source) tags.push(`<span class="tag">Source: ${d.pricing_source}</span>`);
+        if (d.input_hash) tags.push(`<span class="tag">Hash ${d.input_hash}</span>`);
+        if (window.selectedAmbulance) tags.push(`<span class="tag">Selected: ${window.selectedAmbulance.ambulance_id}</span>`);
+        const cfq = (d.call_for_quote || []).map(k => `<span class="tag warn">${humanize(k)}</span>`).join('');
+        const notes = (d.notes || []).map(n => `<div class="muted">• ${n}</div>`).join('');
+        return `
+          <div class="card">
+            <div class="row" style="justify-content: space-between;">
+              <h3>Estimated Price</h3>
+              <div class="price-total">${money(d.total || 0)}</div>
+            </div>
+            <div class="tags">${tags.join('')}</div>
+            <table class="breakdown">
+              <thead><tr><th>Charge</th><th>Amount</th></tr></thead>
+              <tbody>
+                <tr><td>Base fare</td><td>${money(base)}</td></tr>
+                ${rows}
+              </tbody>
+            </table>
+            ${cfq ? `<div class="tags" style="margin-top:8px"><span class="muted">Call for quote:</span> ${cfq}</div>` : ''}
+            ${notes}
+          </div>
+        `;
+      }
+
+      function availabilityCard(d) {
+        const ok = !!d.available;
+        const pill = `<span class="pill ${ok ? 'ok' : 'bad'}">${ok ? 'Available' : 'Not available'}</span>`;
+        const next = !ok ? `<div style="margin-top:8px"><strong>Next:</strong> ${d.next_available_time || '—'} ${d.next_ambulance_id ? `with ${d.next_ambulance_id}` : ''}</div>` : '';
+        let alts = '';
+        if (!ok && Array.isArray(d.alternative_ambulances) && d.alternative_ambulances.length) {
+          const cards = d.alternative_ambulances.map(a => `
+            <div class=\"card alt ${window.selectedAmbulance && window.selectedAmbulance.ambulance_id === a.ambulance_id ? 'selected' : ''}\">
+              <div class=\"row\" style=\"align-items:center;\">
+                <h4>${a.ambulance_id}</h4>
+                <button type=\"button\" class=\"select-alt\" data-amb-id=\"${a.ambulance_id}\">${window.selectedAmbulance && window.selectedAmbulance.ambulance_id === a.ambulance_id ? 'Selected' : 'Select'}</button>
+              </div>
+              <div class=\"tags\"><span class=\"tag type\">${(a.ambulance_type||'').replaceAll('_',' ')}</span>${a.ambulance_location ? `<span class=\\\"tag\\\">${a.ambulance_location}</span>` : ''}${a.base_postal ? `<span class=\\\"tag\\\">📍 ${a.base_postal}</span>` : ''}</div>
+              <div class=\"tags\">${(a.ambulance_features||[]).map(f => `<span class='tag'>${String(f).replaceAll('_',' ')}</span>`).join('')}</div>
+              ${(window.selectedAmbulance && window.selectedAmbulance.ambulance_id === a.ambulance_id) ? `<div class=\\\"muted\\\"><strong>Selected as alternative</strong></div>` : (a.reason ? `<div class=\\\"muted\\\">Reason: ${a.reason.replaceAll('_',' ')}</div>` : '')}
+            </div>
+          `).join('');
+          alts = `<div style=\"margin-top:8px\"><strong>Alternatives now:</strong><div class=\"alt-grid\">${cards}</div></div>`;
+        }
+        const assn = ok ? `<div style="margin-top:8px"><strong>Ambulance:</strong> ${d.ambulance_id}</div>` : '';
+        const tags = [];
+        if (d.required_ambulance_type) tags.push(`<span class="tag type">${humanize(d.required_ambulance_type)}</span>`);
+        if (d.heavy_lifting) tags.push(`<span class="tag feature">Heavy lifting</span>`);
+        return `
+          <div class="card">
+            <div class="row" style="justify-content: space-between;">
+              <h3>Availability</h3>
+              ${pill}
+            </div>
+            <div class="muted">Date ${d.date} | ${d.requested_start}–${d.requested_end} (${d.duration_minutes}m)</div>
+            ${assn}
+            ${next}
+            ${alts}
+            <div class="tags">${tags.join('')}</div>
+          </div>
+        `;
+      }
+
+      function renderCards() {
+        const container = document.getElementById('result-cards');
+        let html = '';
+        if (lastPrice) html += priceCard(lastPrice);
+        if (lastAvailability) html += availabilityCard(lastAvailability);
+        container.innerHTML = html;
+        attachAltHandlers();
+      }
+
+      function attachAltHandlers() {
+        const btns = document.querySelectorAll('.select-alt');
+        btns.forEach(btn => {
+          btn.addEventListener('click', async (e) => {
+            const ambId = e.currentTarget.getAttribute('data-amb-id');
+            await chooseAlternativeById(ambId);
+          });
+        });
+      }
+
+      async function chooseAlternativeById(ambId) {
+        try {
+          if (!lastAvailability || !Array.isArray(lastAvailability.alternative_ambulances)) return;
+          const a = lastAvailability.alternative_ambulances.find(x => x.ambulance_id === ambId);
+          if (!a) return;
+          window.selectedAmbulance = a;
+          const form = document.getElementById('booking-form');
+          const payload = getFormData(form);
+          // Attach selected ambulance for audit/future use (ignored by pricing)
+          payload.selected_ambulance_id = a.ambulance_id;
+          payload.selected_ambulance_type = a.ambulance_type;
+          const res = await fetch('/api/price', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          lastPrice = data;
+          renderCards();
+          document.getElementById('result-cards').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {
+          console.error(e);
+          alert('Failed to apply alternative ambulance');
+        }
+      }
+
+      document.getElementById("booking-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const payload = getFormData(e.target);
+        const res = await fetch("/api/price", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        lastPrice = data;
+        renderCards();
+        document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+      });
+
+      // Prefill date/time from query params when opened from Calendar selection
+      (function prefillFromQuery() {
+        try {
+          const params = new URLSearchParams(location.search);
+          const d = params.get('prefill_date');
+          const t = params.get('prefill_time');
+          if (d) {
+            const el = document.querySelector('input[name="date_of_booking"]');
+            if (el) el.value = d;
+          }
+          if (t) {
+            const el2 = document.querySelector('input[name="time_of_booking"]');
+            if (el2) el2.value = t;
+          }
+        } catch (e) {}
+      })();
+      
+      // Check ambulance availability for the current form request
+      document.getElementById("recommend-btn").addEventListener("click", async () => {
+        try {
+          const form = document.getElementById("booking-form");
+          const payload = getFormData(form);
+          // If a quick date input exists in the DOM, prefer it (optional)
+          const quickDateEl = document.getElementById("schedule-date");
+          if (quickDateEl && quickDateEl.value) payload.date_of_booking = quickDateEl.value;
+          const res = await fetch("/api/check_availability", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          lastAvailability = data;
+          renderCards();
+          const pretty = JSON.stringify(data, null, 2);
+          document.getElementById("output").textContent = pretty;
+        } catch (err) {
+          console.error(err);
+          alert("Failed to check availability. Try again.");
+        }
+      });
+
+      // Book Ambulance: compute + persist booking, then show booking id and open calendar in new tab
+      document.getElementById("book-btn").addEventListener("click", async () => {
+        const btn = document.getElementById("book-btn");
+        btn.disabled = true;
+        try {
+          const form = document.getElementById("booking-form");
+          const payload = getFormData(form);
+          // Persist selected alternative ambulance (if any) with booking
+          if (window.selectedAmbulance) {
+            payload.selected_ambulance_id = window.selectedAmbulance.ambulance_id;
+            payload.selected_ambulance_type = window.selectedAmbulance.ambulance_type;
+            // Store the original recommended (from availability) for traceability
+            if (lastAvailability) {
+              payload.original_recommended_ambulance_id = lastAvailability.available ? (lastAvailability.ambulance_id || null) : (lastAvailability.next_ambulance_id || null);
+            }
+          }
+          const res = await fetch("/api/book", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+          if (data && data.booking_id) {
+            alert(`Booking saved. ID: ${data.booking_id}`);
+            // Open the daily calendar for the booked date in a new tab, anchor to chosen or suggested ambulance if known
+            const d = payload.date_of_booking || '';
+            const ambAnchor = (lastAvailability && (lastAvailability.ambulance_id || lastAvailability.next_ambulance_id)) || '';
+            const hash = ambAnchor ? `#${encodeURIComponent(ambAnchor)}` : '';
+            if (d) {
+              window.open(`/schedule?date=${encodeURIComponent(d)}${hash}`, '_blank');
+              // Also open full Calendar focused on this date
+              window.open(`/calendar?date=${encodeURIComponent(d)}${hash}`, '_blank');
+            } else {
+              window.open(`/schedule${hash}`, '_blank');
+              window.open(`/calendar${hash}`, '_blank');
+            }
+            // Also open Google Calendar prefill for this booking in a new tab if date/time provided
+            const t = payload.time_of_booking || '09:00';
+            const ds = (payload.date_of_booking || '').replaceAll('-', '');
+            if (ds) {
+              const start = ds + 'T' + t.replace(':','') + '00';
+              // Rough end time +60m (client-side best-effort); server schedule page uses exact heuristic
+              const [hh, mm] = t.split(':').map(Number);
+              const dtmp = new Date(`${payload.date_of_booking}T${t}:00`);
+              dtmp.setMinutes(dtmp.getMinutes() + 60);
+              const eh = String(dtmp.getHours()).padStart(2,'0');
+              const em = String(dtmp.getMinutes()).padStart(2,'0');
+              const end = ds + 'T' + `${eh}${em}` + '00';
+              const title = `Ambulance Booking #${data.booking_id}`;
+              const details = `Service: ${payload.service_type || ''} | Trip: ${payload.trip_type || ''}`;
+              const loc = payload.pickup_location_postal || '';
+              const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia/Singapore&text=${encodeURIComponent(title)}&dates=${start}%2F${end}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(String(loc))}`;
+              window.open(url, '_blank');
+            }
+          } else {
+            alert("Booking saved.");
+          }
+        } catch (err) {
+          console.error(err);
+          alert("Booking failed. Please try again.");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+  </html>
+
+

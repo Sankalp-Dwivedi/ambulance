@@ -1,0 +1,44 @@
+{
+  "base_fare": {
+    "one_way_discharge_transfer": {
+      "weekday_0830_1659": 20,
+      "weekday_1700_0829": 50,
+      "weekend_ph_0830_1659": 200
+    },
+    "two_way_tcu": {
+      "weekday_0830_1659": 43,
+      "weekday_1700_0829": 103,
+      "weekend_ph_0830_1659": 100
+    },
+    "one_way_ae": {
+      "weekday_0830_1659": 23,
+      "weekday_1700_0829": 200,
+      "weekend_ph_0830_1659": 250
+    }
+  },
+  "add_on_charges": {
+    "oxygen_per_litre": 10,
+    "resuscitation": 300,
+    "psychiatric_case_ae": {
+      "office_hours": 550,
+      "non_office_hours": 750
+    },
+    "waiting_time_per_30min": 30,
+    "heavy_lifting_80_100kg": 50,
+    "heavy_lifting_100_120kg": 100,
+    "heavy_lifting_121kg_or_two_way": "call_for_quote",
+    "hospital_to_airport_or_seaport": "call_for_quote",
+    "case_cancellation_upon_arrival": 50,
+    "case_cancellation_before_arrival": 0,
+    "lift_landing_or_suction": {
+      "min": 30,
+      "max": 100,
+      "call_for_quote": true
+    },
+    "special_care_terminal_discharge": {
+      "min": 120,
+      "call_for_quote": true
+    },
+    "escort_service_min_2hrs": 50
+  }
+}
