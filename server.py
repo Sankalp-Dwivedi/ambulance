@@ -3,11 +3,23 @@ from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
+from flask_cors import CORS
 from datetime import datetime, timedelta
 
 load_dotenv()
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
+# Enable permissive CORS for all routes during testing
+CORS(
+    app,
+    resources={r"/*": {"origins": "*"}},
+    methods=["GET", "HEAD", "POST", "OPTIONS", "PUT", "PATCH", "DELETE"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+    supports_credentials=False,
+    send_wildcard=True,
+    max_age=86400,
+)
 
 # Deterministic pricing (no LLM)
 from pricing import price_quote

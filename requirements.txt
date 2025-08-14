@@ -2,6 +2,7 @@ langchain
 openai
 python-dotenv
 flask
+flask-cors
 langchain-openai
 SQLAlchemy>=2.0.0
 PyMySQL>=1.1.0
