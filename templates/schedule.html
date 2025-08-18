@@ -47,8 +47,7 @@
       <h2>Assignments</h2>
       <div id="assignments" class="grid"></div>
 
-      <h2>Unassigned</h2>
-      <pre id="unassigned">[]</pre>
+      
     </div>
 
     <script>
@@ -72,7 +71,7 @@
         const loc = a.pickup_location_postal || '';
         const gcalHref = `https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia/Singapore&text=${encodeURIComponent(title)}&dates=${start}%2F${end}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(String(loc))}`;
         const altBadge = a.serving_as_alternative_for ? `<span class=\"tag warn\">Serving as alternative for ${a.serving_as_alternative_for}</span>` : '';
-        const viewBtn = a.call_id ? `<a class="btn-link" href="/api/bookings/${a.booking_id}" target="_blank">View details</a>` : '';
+        const viewBtn = a.call_id ? `<a class="btn-link" href="/bookings/${a.booking_id}" target="_blank">View details</a>` : '';
         const callInfo = a.call_id ? `<div class="muted">Call ID: ${a.call_id}</div>` : '';
         return `
           <div class="card">

@@ -3,6 +3,7 @@ from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
+import requests
 from flask_cors import CORS
 from datetime import datetime, timedelta
 
@@ -35,7 +36,7 @@ from db import (
     get_booking_by_id,
     update_booking_request_fields,
 )
-from scheduler import recommend_schedule, check_availability, _estimate_duration_minutes as _estimate_duration_minutes
+from scheduler import recommend_schedule, check_availability, _estimate_duration_minutes as _estimate_duration_minutes, _booking_service_tags as _booking_service_tags
 
 # Initialize database and ensure seed data exists
 init_db_and_seed()
@@ -478,6 +479,139 @@ def api_booking_calendar(booking_id: int):
         "Content-Disposition": f"attachment; filename=booking-{booking_id}.ics",
     }
     return Response(body, headers=headers)
+
+
+@app.get("/bookings/<int:booking_id>")
+def booking_detail_page(booking_id: int):
+    row = get_booking_by_id(booking_id)
+    if not row:
+        return jsonify({"error": "not_found"}), 404
+
+    req = row.get("request_json") or {}
+    try:
+        date_str = (req.get("date_of_booking") or "")
+        time_str = (req.get("time_of_booking") or "09:00")
+        start_dt = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+    except Exception:
+        # Fallbacks for mixed date formats
+        try:
+            start_dt = datetime.strptime("09:00", "%H:%M")
+        except Exception:
+            start_dt = datetime.utcnow()
+    # Duration heuristic (same as scheduler)
+    try:
+        dur_min = int(_estimate_duration_minutes(req))
+    except Exception:
+        dur_min = 60
+    end_dt = start_dt + timedelta(minutes=max(15, dur_min))
+
+    # Service tags for UI chips
+    try:
+        service_tags = _booking_service_tags(req)
+    except Exception:
+        service_tags = []
+
+    # Build Google Calendar link similar to other pages
+    try:
+        ds = (str(req.get("date_of_booking")) or "").replace("-", "")
+        st = (str(req.get("time_of_booking")) or "09:00").replace(":", "") + "00"
+        et = end_dt.strftime("%H%M00")
+        start_iso = ds + "T" + st
+        end_iso = ds + "T" + et
+        title = f"Ambulance Booking #{booking_id}"
+        details = f"Service: {req.get('service_type') or ''} | Trip: {req.get('trip_type') or ''}"
+        loc = req.get("pickup_location_postal") or ""
+        gcal_url = (
+            "https://calendar.google.com/calendar/render?" 
+            f"action=TEMPLATE&ctz=Asia/Singapore&text={title}&dates={start_iso}%2F{end_iso}&details={details}&location={loc}"
+        )
+    except Exception:
+        gcal_url = None
+
+    return render_template(
+        "booking.html",
+        booking=row,
+        start_time=start_dt.strftime("%H:%M"),
+        end_time=end_dt.strftime("%H:%M"),
+        duration_minutes=max(15, dur_min),
+        service_tags=service_tags,
+        ics_url=f"/api/bookings/{booking_id}/calendar.ics",
+        gcal_url=gcal_url,
+    )
+
+
+@app.get("/api/calls/<call_id>")
+def api_get_call(call_id: str):
+    """Proxy to Vapi Get Call API to fetch call details (recording, transcript, etc.).
+
+    Env var: VAPI_TOKEN must be set to the Bearer token for Vapi.
+    We also attempt to extract a convenient audio_url for the UI.
+    """
+    # Priority: explicit header/query from client (so operators can supply a token)
+    token = (
+        request.headers.get("X-Vapi-Token")
+        or request.args.get("token")
+        or os.getenv("VAPI_TOKEN")
+        or os.getenv("VAPI_API_KEY")
+        or os.getenv("VAPI_KEY")
+    )
+    # Also allow a full Authorization header to be forwarded from client
+    auth_header = request.headers.get("Authorization")
+    if not token and auth_header:
+        # Support either full 'Bearer <token>' or raw token
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header.split(" ", 1)[1]
+        else:
+            token = auth_header
+    if not token:
+        # Attempt to (re)load dotenv in case token was added post-startup
+        try:
+            load_dotenv(override=False)
+            token = os.getenv("VAPI_TOKEN") or os.getenv("VAPI_API_KEY") or os.getenv("VAPI_KEY")
+        except Exception:
+            pass
+    if not token:
+        return jsonify({"ok": False, "error": "missing_vapi_token"}), 400
+    try:
+        url = f"https://api.vapi.ai/call/{call_id}"
+        resp = requests.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        try:
+            data = resp.json()
+        except Exception:
+            data = {"raw": resp.text}
+
+        def _find_audio_url(obj):
+            try:
+                if obj is None:
+                    return None
+                if isinstance(obj, dict):
+                    for k, v in obj.items():
+                        kl = str(k).lower()
+                        if kl in ("recordingurl", "audiourl", "audio_url", "audio", "recording"):
+                            if isinstance(v, str) and v.startswith("http"):
+                                return v
+                            if isinstance(v, dict):
+                                u = v.get("url") or v.get("href")
+                                if isinstance(u, str) and u.startswith("http"):
+                                    return u
+                        # Recurse
+                        av = _find_audio_url(v)
+                        if av:
+                            return av
+                elif isinstance(obj, list):
+                    for i in obj:
+                        av = _find_audio_url(i)
+                        if av:
+                            return av
+            except Exception:
+                return None
+            return None
+
+        audio_url = _find_audio_url(data)
+        out = {"ok": resp.ok, "status": resp.status_code, "audio_url": audio_url, "data": data}
+        return jsonify(out), (200 if resp.ok else resp.status_code)
+    except Exception as e:
+        return jsonify({"ok": False, "error": type(e).__name__}), 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "8000")), debug=True)

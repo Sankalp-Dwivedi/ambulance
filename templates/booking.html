@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Booking Details</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+      .kv { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; align-items: center; }
+      .kv .k { color: var(--muted); }
+      .btns { display:flex; gap:8px; flex-wrap: wrap; }
+      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .section h3 { margin-top: 0; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 13px; }
+      /* Chat transcript styling */
+      .chat { display: flex; flex-direction: column; gap: 10px; }
+      .msg { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+      .msg .meta { font-size: 12px; color: var(--muted); }
+      .msg .bubble { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,0.02); }
+      .msg.user { align-items: flex-end; }
+      .msg.user .bubble { background: rgba(79,124,255,0.12); border-color: #3a4d85; }
+      .msg.tool .bubble { background: rgba(36,200,219,0.12); border-color: #2a6b71; }
+      .transcript-scroll { max-height: 380px; overflow: auto; padding-right: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="row" style="justify-content: space-between; align-items:center; margin-bottom:8px;">
+        <h1 style="margin:0;">Booking #{{ booking.id }}</h1>
+        <div class="btns">
+          <a class="btn-link" href="/" title="Home">Home</a>
+          {% if booking.request_json and booking.request_json.date_of_booking %}
+            <a class="btn-link" href="/schedule?date={{ booking.request_json.date_of_booking }}" title="Daily schedule">Schedule</a>
+            <a class="btn-link" href="/calendar?date={{ booking.request_json.date_of_booking }}" title="Calendar">Calendar</a>
+          {% else %}
+            <a class="btn-link" href="/schedule" title="Daily schedule">Schedule</a>
+            <a class="btn-link" href="/calendar" title="Calendar">Calendar</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card section">
+          <h3>Summary</h3>
+          <div class="kv">
+            <div class="k">Created</div><div>{{ booking.created_at }}</div>
+            <div class="k">Date</div><div>{{ booking.request_json.date_of_booking or '-' }}</div>
+            <div class="k">Time</div><div>{{ start_time }} → {{ end_time }} <span class="muted">({{ duration_minutes }} minutes)</span></div>
+            <div class="k">Call ID</div><div>{{ booking.call_id or '—' }}</div>
+            <div class="k">Service</div><div>{{ booking.request_json.service_type or '—' }}</div>
+            <div class="k">Trip</div><div>{{ booking.request_json.trip_type or '—' }}</div>
+            <div class="k">Quote total</div><div>{{ booking.quote_total if booking.quote_total is not none else '—' }}</div>
+          </div>
+          <div class="tags" style="margin-top:10px;">{% for t in service_tags %}<span class="tag">{{ t }}</span>{% endfor %}</div>
+          <div class="btns" style="margin-top:10px;">
+            <a class="btn-link" href="{{ ics_url }}">Download ICS</a>
+            {% if gcal_url %}<a class="btn-link" href="{{ gcal_url }}" target="_blank">Add to Google Calendar</a>{% endif %}
+            {% if booking.call_id %}<button id="load-call" class="btn-link" type="button">Load Call Recording & Transcript</button>{% endif %}
+          </div>
+        </div>
+
+        <div class="card section">
+          <h3>Locations</h3>
+          <div class="kv">
+            <div class="k">Pickup postal</div><div>{{ booking.request_json.pickup_location_postal or '—' }}</div>
+            <div class="k">Dropoff postal</div><div>{{ booking.request_json.dropoff_location_postal or '—' }}</div>
+            <div class="k">Full pickup address</div><div>{{ booking.full_pickup_address or '—' }}</div>
+            <div class="k">Full dropoff address</div><div>{{ booking.full_dropoff_address or '—' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-top:16px;">
+        <div class="card section">
+          <h3>Patient & Requirements</h3>
+          <div class="kv">
+            <div class="k">Patient weight (kg)</div><div>{{ booking.request_json.patient_body_weight_kg or '—' }}</div>
+            {% set ar = booking.request_json.additional_requirements or {} %}
+            <div class="k">Oxygen (liters)</div><div>{{ ar.oxygen_liters or 0 }}</div>
+            <div class="k">Waiting (minutes)</div><div>{{ ar.waiting_time_minutes or 0 }}</div>
+            <div class="k">Resuscitation</div><div>{{ 'Yes' if ar.resuscitation_needed else 'No' }}</div>
+            <div class="k">Psychiatric case</div><div>{{ 'Yes' if ar.psychiatric_case else 'No' }}</div>
+            <div class="k">Lift/Landing or Suction</div><div>{{ 'Yes' if (ar.lift_landing or ar.suction_required or ar.lift_landing_or_suction) else 'No' }}</div>
+            <div class="k">Special care / Terminal discharge</div><div>{{ 'Yes' if (ar.special_care or ar.terminal_discharge) else 'No' }}</div>
+            <div class="k">Escort service</div><div>{{ 'Yes' if ar.escort_service else 'No' }}</div>
+            <div class="k">Staircase carry</div><div>{{ 'Yes' if ar.staircase_carry else 'No' }}</div>
+            <div class="k">Bariatric support</div><div>{{ 'Yes' if ar.bariatric_support else 'No' }}</div>
+            <div class="k">Hospital→Airport/Seaport</div><div>{{ 'Yes' if ar.hospital_to_airport_or_seaport else 'No' }}</div>
+            <div class="k">Cancellation before arrival</div><div>{{ 'Yes' if ar.case_cancellation_before_arrival else 'No' }}</div>
+            <div class="k">Cancellation upon arrival</div><div>{{ 'Yes' if ar.case_cancellation_upon_arrival else 'No' }}</div>
+          </div>
+        </div>
+
+        <div class="card section">
+          <h3>Pricing</h3>
+          {% if booking.quote_json %}
+            <div class="kv">
+              <div class="k">Base fare</div><div>{{ booking.quote_json.breakdown.base_fare }}</div>
+              {% for key, val in booking.quote_json.breakdown.items() %}
+                {% if key != 'base_fare' %}
+                  <div class="k">{{ key.replace('_',' ') }}</div><div class="mono">{{ val }}</div>
+                {% endif %}
+              {% endfor %}
+              <div class="k">Total</div><div><strong>{{ booking.quote_json.total }}</strong></div>
+            </div>
+            {% if booking.quote_json.call_for_quote %}
+              <div class="tags" style="margin-top:10px;">{% for t in booking.quote_json.call_for_quote %}<span class="tag warn">{{ t.replace('_',' ') }}</span>{% endfor %}</div>
+            {% endif %}
+          {% else %}
+            <div class="muted">No stored quote breakdown.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      
+    </div>
+    {% if booking.call_id %}
+    <script>
+      (function() {
+        const btn = document.getElementById('load-call');
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            // Send token if available from localStorage; prompt if server rejects
+            const headers = {};
+            const saved = localStorage.getItem('vapi_token');
+            if (saved) headers['X-Vapi-Token'] = saved;
+            let res = await fetch('/api/calls/{{ booking.call_id }}', { headers });
+            if (res.status === 400) {
+              const t = prompt('Enter Vapi token to load call (saved to this browser only):');
+              if (t) {
+                try { localStorage.setItem('vapi_token', t); } catch (e) {}
+                res = await fetch('/api/calls/{{ booking.call_id }}', { headers: { 'X-Vapi-Token': t } });
+              }
+            }
+            const data = await res.json();
+            const container = document.createElement('div');
+            container.className = 'two-col';
+            const audioHtml = data.audio_url ? `<audio controls style="width:100%"><source src="${data.audio_url}"></audio>` : `<div class="muted">No recording URL found.</div>`;
+            // Build pretty transcript from messages; filter out system/setup
+            let transcriptHtml = `<div class="muted">No transcript available.</div>`;
+            const msgs = Array.isArray(data?.data?.messages) ? data.data.messages : null;
+            if (msgs && msgs.length) {
+              const clean = msgs.filter(m => {
+                const role = (m.role || '').toLowerCase();
+                const text = (m.message || '').trim();
+                if (!text) return false;
+                if (role === 'system') return false; // hide system
+                if (/^system[:\]]/i.test(text)) return false; // hide prefixed system
+                return true;
+              }).map(m => ({
+                role: (m.role || 'assistant').toLowerCase(),
+                text: String(m.message || '').trim(),
+                t: m.time || null,
+                isTool: (m.role || '').toLowerCase() === 'tool' || /tool/i.test(m.source || '')
+              }));
+              const html = clean.map(m => {
+                const cls = m.role === 'user' ? 'msg user' : (m.isTool ? 'msg tool' : 'msg');
+                const who = m.role === 'user' ? 'You' : (m.isTool ? 'Tool' : 'Assistant');
+                const ts = m.t ? `<span>${new Date(m.t * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>` : '';
+                return `<div class="${cls}"><div class="meta"><strong>${who}</strong> ${ts}</div><div class="bubble">${m.text.replaceAll('\n','<br/>')}</div></div>`;
+              }).join('');
+              transcriptHtml = `<div class="transcript-scroll"><div class="chat">${html}</div></div>`;
+            } else {
+              const t = data?.data?.analysis?.transcript;
+              if (t) transcriptHtml = `<div class="transcript-scroll"><div class="mono" style="white-space:pre-wrap;">${t}</div></div>`;
+            }
+            container.innerHTML = `
+              <div class="card section">
+                <h3>Call Recording</h3>
+                ${audioHtml}
+              </div>
+              <div class="card section">
+                <h3>Transcript</h3>
+                ${transcriptHtml}
+              </div>
+            `;
+            document.querySelector('.container').appendChild(container);
+          } catch (e) {
+            alert('Failed to load call details');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      })();
+    </script>
+    {% endif %}
+  </body>
+  </html>
+
+
+
