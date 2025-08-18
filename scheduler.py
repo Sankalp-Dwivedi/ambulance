@@ -347,6 +347,10 @@ def recommend_schedule(date_str: str) -> Dict[str, Any]:
             "trip_type": req.get("trip_type"),
             "pickup_location_postal": req.get("pickup_location_postal"),
             "dropoff_location_postal": req.get("dropoff_location_postal"),
+            # Optional call/external linkage and addresses for UI convenience
+            "call_id": b.get("call_id"),
+            "full_pickup_address": b.get("full_pickup_address"),
+            "full_dropoff_address": b.get("full_dropoff_address"),
             # Extra metadata for UI tags
             "booking_service_tags": _booking_service_tags(req),
             "ambulance_type": assigned_amb.get("type"),

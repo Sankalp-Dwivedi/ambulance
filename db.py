@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import JSON, DateTime, Integer, String, create_engine, func, select, text
+from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine, func, select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -94,6 +94,10 @@ class Booking(Base):
     request_json: Mapped[Any] = mapped_column(JSON, nullable=False)
     quote_json: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True)
     quote_total: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # Optional fields for integrations and full addresses (non-required)
+    call_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    full_pickup_address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    full_dropoff_address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
 DEFAULT_AMBULANCE_FLEET: List[Dict[str, Any]] = [
@@ -124,6 +128,23 @@ def init_db_and_seed() -> None:
     Base.metadata.create_all(ENGINE)
 
     with Session(ENGINE) as session:
+        # --- Best-effort migrations for new Booking optional columns ---
+        try:
+            session.execute(text("ALTER TABLE bookings ADD COLUMN call_id VARCHAR(128)"))
+            session.commit()
+        except Exception:
+            session.rollback()
+        try:
+            session.execute(text("ALTER TABLE bookings ADD COLUMN full_pickup_address TEXT"))
+            session.commit()
+        except Exception:
+            session.rollback()
+        try:
+            session.execute(text("ALTER TABLE bookings ADD COLUMN full_dropoff_address TEXT"))
+            session.commit()
+        except Exception:
+            session.rollback()
+
         # Best-effort migration: ensure base_postal column exists
         try:
             session.execute(text("ALTER TABLE ambulances ADD COLUMN base_postal VARCHAR(16)"))
@@ -184,7 +205,28 @@ def create_booking(request_payload: Dict[str, Any], quote_payload: Optional[Dict
         total = None
         if quote_payload and isinstance(quote_payload.get("total"), (int, float)):
             total = int(quote_payload["total"])  # store as integer for simplicity
-        booking = Booking(request_json=request_payload, quote_json=quote_payload, quote_total=total)
+        # Extract optional integration and address fields from request payload (non-fatal if missing)
+        def _clean_str(value: Any, limit: int | None = None) -> Optional[str]:
+            if value is None:
+                return None
+            try:
+                s = str(value).strip()
+            except Exception:
+                return None
+            if not s:
+                return None
+            if limit is not None:
+                return s[:limit]
+            return s
+
+        booking = Booking(
+            request_json=request_payload,
+            quote_json=quote_payload,
+            quote_total=total,
+            call_id=_clean_str((request_payload or {}).get("call_id"), limit=128),
+            full_pickup_address=_clean_str((request_payload or {}).get("full_pickup_address")),
+            full_dropoff_address=_clean_str((request_payload or {}).get("full_dropoff_address")),
+        )
         session.add(booking)
         session.commit()
         session.refresh(booking)
@@ -203,6 +245,9 @@ def list_bookings(limit: int = 50) -> List[Dict[str, Any]]:
                 "quote_total": r.quote_total,
                 "request_json": r.request_json,
                 "quote_json": r.quote_json,
+                "call_id": getattr(r, "call_id", None),
+                "full_pickup_address": getattr(r, "full_pickup_address", None),
+                "full_dropoff_address": getattr(r, "full_dropoff_address", None),
             }
             for r in rows
         ]
@@ -248,6 +293,9 @@ def list_bookings_for_date(date_str: str) -> List[Dict[str, Any]]:
                     "quote_total": r.quote_total,
                     "request_json": req,
                     "quote_json": r.quote_json,
+                    "call_id": getattr(r, "call_id", None),
+                    "full_pickup_address": getattr(r, "full_pickup_address", None),
+                    "full_dropoff_address": getattr(r, "full_dropoff_address", None),
                 })
         # Sort by requested time if available, otherwise by id
         def _sort_key(item: Dict[str, Any]):
@@ -297,6 +345,9 @@ def get_booking_by_id(booking_id: int) -> Optional[Dict[str, Any]]:
             "quote_total": obj.quote_total,
             "request_json": obj.request_json if isinstance(obj.request_json, dict) else {},
             "quote_json": obj.quote_json,
+            "call_id": getattr(obj, "call_id", None),
+            "full_pickup_address": getattr(obj, "full_pickup_address", None),
+            "full_dropoff_address": getattr(obj, "full_dropoff_address", None),
         }
 
 

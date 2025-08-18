@@ -72,6 +72,8 @@
         const loc = a.pickup_location_postal || '';
         const gcalHref = `https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia/Singapore&text=${encodeURIComponent(title)}&dates=${start}%2F${end}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(String(loc))}`;
         const altBadge = a.serving_as_alternative_for ? `<span class=\"tag warn\">Serving as alternative for ${a.serving_as_alternative_for}</span>` : '';
+        const viewBtn = a.call_id ? `<a class="btn-link" href="/api/bookings/${a.booking_id}" target="_blank">View details</a>` : '';
+        const callInfo = a.call_id ? `<div class="muted">Call ID: ${a.call_id}</div>` : '';
         return `
           <div class="card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -79,6 +81,7 @@
               <button class="btn-link" title="Delete booking" style="padding:4px 10px;background:#b3261e;border-color:#b3261e;width:32px;height:32px;display:flex;align-items:center;justify-content:center;" onclick="deleteBooking(${a.booking_id})">🗑</button>
             </div>
             <div class="muted">Booking #${a.booking_id}</div>
+            ${callInfo}
             ${altBadge}
             <div style="margin-top:6px"><strong>Time:</strong> ${a.start_time} → ${a.end_time} <span class="muted">(requested ${a.requested_start})</span></div>
             <div class="muted" style="margin-top:4px">${(a.pickup_location_postal || '')} → ${(a.dropoff_location_postal || '')}</div>
@@ -86,6 +89,7 @@
             <div class="tags">${typeTag}${featureTags}${a.ambulance_location ? `<span class=\"tag location\">${a.ambulance_location}</span>` : ''}${a.base_postal ? `<span class=\"tag\">📍 ${a.base_postal}</span>` : ''}</div>
             <div class="tags">${bookingTags}</div>
             <div class="row" style="margin-top:8px;justify-content:flex-end;">
+              ${viewBtn}
               <a class="btn-link" href="${gcalHref}" target="_blank">Add to Google Calendar</a>
             </div>
           </div>

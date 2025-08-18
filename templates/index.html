@@ -46,6 +46,18 @@
             <input type="text" name="dropoff_location_postal" />
           </div>
           <div>
+            <label>Full pickup address</label>
+            <input type="text" name="full_pickup_address" placeholder="Street, building, unit, etc." />
+          </div>
+          <div>
+            <label>Full dropoff address</label>
+            <input type="text" name="full_dropoff_address" placeholder="Street, building, unit, etc." />
+          </div>
+          <div>
+            <label>Call ID</label>
+            <input type="text" name="call_id" placeholder="Optional external call id" />
+          </div>
+          <div>
             <label>Patient weight (kg)</label>
             <input type="number" name="patient_body_weight_kg" min="0" step="1" />
           </div>
@@ -167,6 +179,9 @@
           time_of_booking: fd.get("time_of_booking") || undefined,
           pickup_location_postal: fd.get("pickup_location_postal") || undefined,
           dropoff_location_postal: fd.get("dropoff_location_postal") || undefined,
+          full_pickup_address: fd.get("full_pickup_address") || undefined,
+          full_dropoff_address: fd.get("full_dropoff_address") || undefined,
+          call_id: fd.get("call_id") || undefined,
           patient_body_weight_kg: getNum(fd.get("patient_body_weight_kg")),
           service_type: fd.get("service_type") || undefined,
           trip_type: fd.get("trip_type") || undefined,

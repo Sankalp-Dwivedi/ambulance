@@ -77,6 +77,15 @@ def api_bookings():
     return jsonify({"bookings": rows})
 
 
+@app.get("/api/bookings/<int:booking_id>")
+def api_booking_get(booking_id: int):
+    """Return a single booking record as JSON."""
+    row = get_booking_by_id(booking_id)
+    if not row:
+        return jsonify({"error": "not_found"}), 404
+    return jsonify(row)
+
+
 @app.get("/api/recommend_schedule")
 def api_recommend_schedule():
     date_str = request.args.get("date") or ""
