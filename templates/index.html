@@ -6,137 +6,369 @@
     <title>Ambulance Pricing</title>
     <link rel="stylesheet" href="/static/style.css" />
     <style>
-      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
-      .action-bar { display:flex; gap:8px; align-items:center; justify-content: space-between; margin-top: 12px; flex-wrap: wrap; }
-      .action-group { display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
-      .alt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 8px; }
-      .card.alt { padding: 12px; }
-      .card.alt.selected { border-color: #3a4d85; background: rgba(79,124,255,0.12); box-shadow: 0 0 0 2px rgba(79,124,255,0.35); }
-      .card.alt h4 { margin: 0 0 6px 0; font-size: 16px; }
-      .card.alt .muted { font-size: .9rem; }
-      .card.alt .row { justify-content: space-between; }
+      /* Page-specific styles with ambulance theme */
+      .btn-link { 
+        text-decoration: none; 
+        display: inline-block; 
+        padding: 10px 16px; 
+        border-radius: 12px; 
+        border: 1px solid var(--border); 
+        background: linear-gradient(135deg, var(--medical-blue), var(--medical-blue-light)); 
+        color: #fff; 
+        font-weight: 600;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+        transition: all 0.2s ease;
+        box-shadow: var(--shadow);
+      }
+      
+      .btn-link:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg), 0 0 20px var(--medical-blue-bg);
+        border-color: var(--medical-blue-light);
+      }
+      
+      .action-bar { 
+        display: flex; 
+        gap: 12px; 
+        align-items: center; 
+        justify-content: space-between; 
+        margin-top: 24px; 
+        padding: 20px; 
+        background: linear-gradient(145deg, var(--surface) 0%, var(--panel) 100%);
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        flex-wrap: wrap; 
+      }
+      
+      .action-group { 
+        display: flex; 
+        gap: 12px; 
+        align-items: center; 
+        flex-wrap: wrap; 
+      }
+      
+      .alt-grid { 
+        display: grid; 
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); 
+        gap: 16px; 
+        margin-top: 16px; 
+      }
+      
+      .card.alt { 
+        padding: 16px; 
+        transition: all 0.3s ease;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+      
+      .card.alt:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+        border-color: var(--border-light);
+      }
+      
+      .card.alt.selected { 
+        border-color: var(--warning-yellow); 
+        background: var(--warning-yellow-bg); 
+        box-shadow: 0 0 0 2px var(--warning-yellow-bg), var(--shadow-lg);
+        transform: translateY(-2px);
+      }
+      
+      .card.alt h4 { 
+        margin: 0 0 8px 0; 
+        font-size: 18px; 
+        font-weight: 600;
+        color: var(--text);
+      }
+      
+      .card.alt .muted { 
+        font-size: 14px; 
+        color: var(--muted);
+      }
+      
+      .card.alt .row { 
+        justify-content: space-between; 
+        align-items: center;
+        margin-top: 12px;
+      }
+      
+      .select-alt {
+        background: linear-gradient(135deg, var(--warning-yellow), var(--caution-amber));
+        color: var(--bg);
+        border: none;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      
+      .select-alt:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow);
+      }
+      
+      /* Form section styling */
+      .form-section {
+        background: linear-gradient(145deg, var(--surface) 0%, var(--panel) 100%);
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 24px;
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+      }
+      
+      .form-section h2 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      
+      .form-section h2::before {
+        content: '🚨';
+        font-size: 24px;
+      }
+      
+      /* Emergency priority buttons */
+      #recommend-btn {
+        background: linear-gradient(135deg, var(--emergency-red), var(--emergency-red-light));
+        position: relative;
+        overflow: hidden;
+      }
+      
+      #recommend-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+        transition: left 0.5s;
+      }
+      
+      #recommend-btn:hover::before {
+        left: 100%;
+      }
+      
+      #book-btn {
+        background: linear-gradient(135deg, var(--success-green), var(--success-green-light));
+        color: white;
+      }
+      
+      /* Loading states */
+      .loading {
+        opacity: 0.7;
+        pointer-events: none;
+        position: relative;
+      }
+      
+      .loading::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 20px;
+        height: 20px;
+        margin: -10px 0 0 -10px;
+        border: 2px solid transparent;
+        border-top: 2px solid currentColor;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
     </style>
   </head>
   <body>
     <div class="container">
-      <div class="row" style="justify-content: space-between; align-items:center; margin-bottom:8px;">
-        <h1 style="margin:0;">Ambulance Pricing & Booking</h1>
-        <div class="action-group">
-          <a href="/calendar" class="btn-link">Calendar</a>
-          <a href="/schedule" class="btn-link">Schedule</a>
-          <a href="/ambulances" class="btn-link">Ambulances</a>
-        </div>
-      </div>
-      <form id="booking-form">
-        <section class="grid">
+      <!-- Header Section -->
+      <header style="margin-bottom: 32px;">
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <div>
-            <label>Date of booking</label>
+            <h1 style="margin: 0; display: flex; align-items: center; gap: 16px;">
+              🚑 Ambulance Pricing & Booking
+            </h1>
+            <p style="margin: 8px 0 0 0; color: var(--muted); font-size: 16px; font-weight: 500;">
+              Emergency medical transport booking and pricing system
+            </p>
+          </div>
+          <div class="action-group">
+            <a href="/calendar" class="btn-link">📅 Calendar</a>
+            <a href="/schedule" class="btn-link">📋 Schedule</a>
+            <a href="/ambulances" class="btn-link">🚗 Ambulances</a>
+          </div>
+        </div>
+      </header>
+
+      <!-- Booking Form -->
+      <form id="booking-form" class="form-section">
+        <h2>📝 Booking Details</h2>
+        
+        <!-- Basic Information -->
+        <section class="grid" style="margin-bottom: 24px;">
+          <div>
+            <label>📅 Date of booking</label>
             <input type="date" name="date_of_booking" required />
           </div>
           <div>
-            <label>Time of booking</label>
+            <label>⏰ Time of booking</label>
             <input type="time" name="time_of_booking" required />
           </div>
           <div>
-            <label>Pickup postal</label>
-            <input type="text" name="pickup_location_postal" />
-          </div>
-          <div>
-            <label>Dropoff postal</label>
-            <input type="text" name="dropoff_location_postal" />
-          </div>
-          <div>
-            <label>Full pickup address</label>
-            <input type="text" name="full_pickup_address" placeholder="Street, building, unit, etc." />
-          </div>
-          <div>
-            <label>Full dropoff address</label>
-            <input type="text" name="full_dropoff_address" placeholder="Street, building, unit, etc." />
-          </div>
-          <div>
-            <label>Call ID</label>
-            <input type="text" name="call_id" placeholder="Optional external call id" />
-          </div>
-          <div>
-            <label>Patient weight (kg)</label>
-            <input type="number" name="patient_body_weight_kg" min="0" step="1" />
-          </div>
-          <div>
-            <label>Service type</label>
+            <label>🏥 Service type</label>
             <select name="service_type" required>
-              <option value="one_way_ae">One-way A&amp;E</option>
-              <option value="one_way_discharge_transfer">One-way Discharge/Transfer</option>
-              <option value="two_way_tcu">Two-way TCU</option>
+              <option value="one_way_ae">🚨 One-way A&amp;E</option>
+              <option value="one_way_discharge_transfer">📋 One-way Discharge/Transfer</option>
+              <option value="two_way_tcu">🔄 Two-way TCU</option>
             </select>
           </div>
           <div>
-            <label>Trip type</label>
+            <label>🛣️ Trip type</label>
             <select name="trip_type" required>
-              <option value="one_way">One-way</option>
-              <option value="two_way">Two-way</option>
+              <option value="one_way">➡️ One-way</option>
+              <option value="two_way">🔄 Two-way</option>
             </select>
           </div>
         </section>
 
+        <!-- Location Information -->
+        <h3 style="margin-top: 32px; margin-bottom: 16px; color: var(--warning-yellow-light); font-size: 18px;">📍 Location Details</h3>
+        <section class="grid" style="margin-bottom: 24px;">
+          <div>
+            <label>📮 Pickup postal code</label>
+            <input type="text" name="pickup_location_postal" placeholder="e.g., 123456" />
+          </div>
+          <div>
+            <label>📮 Dropoff postal code</label>
+            <input type="text" name="dropoff_location_postal" placeholder="e.g., 654321" />
+          </div>
+          <div>
+            <label>🏠 Full pickup address</label>
+            <input type="text" name="full_pickup_address" placeholder="Street, building, unit, etc." />
+          </div>
+          <div>
+            <label>🏠 Full dropoff address</label>
+            <input type="text" name="full_dropoff_address" placeholder="Street, building, unit, etc." />
+          </div>
+        </section>
+
+        <!-- Patient & Call Information -->
+        <h3 style="margin-top: 32px; margin-bottom: 16px; color: var(--warning-yellow-light); font-size: 18px;">👤 Patient & Call Information</h3>
+        <section class="grid" style="margin-bottom: 24px;">
+          <div>
+            <label>📞 Call ID</label>
+            <input type="text" name="call_id" placeholder="Optional external call ID" />
+          </div>
+          <div>
+            <label>⚖️ Patient weight (kg)</label>
+            <input type="number" name="patient_body_weight_kg" min="0" step="1" placeholder="e.g., 70" />
+          </div>
+        </section>
+
         <fieldset>
-          <legend>Additional requirements</legend>
-            <div class="grid">
+          <legend>🏥 Additional Medical Requirements</legend>
+          
+          <!-- Numeric Requirements -->
+          <div class="grid" style="margin-bottom: 20px;">
             <div>
-              <label>Oxygen (liters)</label>
-              <input type="number" name="oxygen_liters" min="0" step="1" />
+              <label>🫁 Oxygen (liters)</label>
+              <input type="number" name="oxygen_liters" min="0" step="1" placeholder="e.g., 2" />
             </div>
             <div>
-              <label>Waiting time (minutes)</label>
-              <input type="number" name="waiting_time_minutes" min="0" step="1" />
+              <label>⏱️ Waiting time (minutes)</label>
+              <input type="number" name="waiting_time_minutes" min="0" step="1" placeholder="e.g., 15" />
             </div>
+          </div>
+
+          <!-- Medical Requirements -->
+          <h4 style="margin: 20px 0 12px 0; color: var(--emergency-red-light); font-size: 16px;">🚨 Critical Care Requirements</h4>
+          <div class="grid" style="margin-bottom: 20px;">
             <div>
-              <label>
-                <input type="checkbox" name="resuscitation_needed" /> Resuscitation needed
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="resuscitation_needed" style="width: auto;" /> 
+                <span>💓 Resuscitation needed</span>
               </label>
             </div>
             <div>
-              <label>
-                <input type="checkbox" name="psychiatric_case" /> Psychiatric case
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="psychiatric_case" style="width: auto;" /> 
+                <span>🧠 Psychiatric case</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Equipment & Support -->
+          <h4 style="margin: 20px 0 12px 0; color: var(--warning-yellow-light); font-size: 16px;">🛠️ Equipment & Support Services</h4>
+          <div class="grid" style="margin-bottom: 20px;">
+            <div>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="lift_landing_or_suction" style="width: auto;" /> 
+                <span>🏗️ Lift & Landing or Suction</span>
               </label>
             </div>
             <div>
-              <label>
-                <input type="checkbox" name="lift_landing_or_suction" /> Lift &amp; Landing or Suction required
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="staircase_carry" style="width: auto;" /> 
+                <span>🪜 Staircase carry</span>
               </label>
             </div>
             <div>
-              <label>
-                <input type="checkbox" name="special_care_terminal_discharge" /> Special care / Terminal discharge
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="bariatric_support" style="width: auto;" /> 
+                <span>⚖️ Bariatric support</span>
               </label>
             </div>
             <div>
-              <label>
-                <input type="checkbox" name="escort_service" /> Escort service (min 2 hrs)
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="escort_service" style="width: auto;" /> 
+                <span>👥 Escort service (min 2 hrs)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Special Services -->
+          <h4 style="margin: 20px 0 12px 0; color: var(--medical-blue-light); font-size: 16px;">✈️ Special Services</h4>
+          <div class="grid" style="margin-bottom: 20px;">
+            <div>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="special_care_terminal_discharge" style="width: auto;" /> 
+                <span>🏥 Special care / Terminal discharge</span>
               </label>
             </div>
             <div>
-              <label>
-                <input type="checkbox" name="staircase_carry" /> Staircase carry
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="hospital_to_airport_or_seaport" style="width: auto;" /> 
+                <span>✈️ Hospital to airport / seaport</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Cancellation Options -->
+          <h4 style="margin: 20px 0 12px 0; color: var(--muted-light); font-size: 16px;">❌ Cancellation Options</h4>
+          <div class="grid">
+            <div>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="case_cancellation_upon_arrival" style="width: auto;" /> 
+                <span>🚪 Case cancellation upon arrival</span>
               </label>
             </div>
             <div>
-              <label>
-                <input type="checkbox" name="bariatric_support" /> Bariatric support
-              </label>
-            </div>
-            <div>
-              <label>
-                <input type="checkbox" name="hospital_to_airport_or_seaport" /> Hospital to airport / seaport
-              </label>
-            </div>
-            <div>
-              <label>
-                <input type="checkbox" name="case_cancellation_upon_arrival" /> Case cancellation upon arrival
-              </label>
-            </div>
-            <div>
-              <label>
-                <input type="checkbox" name="case_cancellation_before_arrival" /> Case cancellation before arrival
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
+                <input type="checkbox" name="case_cancellation_before_arrival" style="width: auto;" /> 
+                <span>⏹️ Case cancellation before arrival</span>
               </label>
             </div>
           </div>
@@ -144,27 +376,105 @@
 
         <div class="action-bar">
           <div class="action-group">
-            <button id="recommend-btn" type="button">Check Availability</button>
-            <button type="submit">Calculate</button>
-            <button id="book-btn" type="button">Book Ambulance</button>
+            <button id="recommend-btn" type="button">
+              🔍 Check Availability
+            </button>
+            <button type="submit">
+              💰 Calculate Pricing
+            </button>
+            <button id="book-btn" type="button">
+              📋 Book Ambulance
+            </button>
           </div>
           <div class="action-group">
-            <a href="/calendar" class="btn-link">Open Calendar</a>
-            <a href="/schedule" class="btn-link">Open Schedule</a>
-            <a href="/ambulances" class="btn-link">View Ambulances</a>
+            <a href="/calendar" class="btn-link">📅 Open Calendar</a>
+            <a href="/schedule" class="btn-link">📋 Open Schedule</a>
+            <a href="/ambulances" class="btn-link">🚗 View Ambulances</a>
           </div>
         </div>
-        
-        <!-- <p style="opacity:.7;font-size:.9rem">Pricing model: Uses <code>ambulance_pricing.json</code>.</p> -->
       </form>
 
-
-      <h2>Results</h2>
-      <div id="result-cards" class="cards-grid"></div>
+      <!-- Results Section -->
+      <section style="margin-top: 40px;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+          <h2 style="margin: 0;">📊 Booking Results</h2>
+          <div style="height: 2px; flex: 1; background: linear-gradient(90deg, var(--warning-yellow), transparent);"></div>
+        </div>
+        <div id="result-cards" class="cards-grid"></div>
+        
+        <!-- Debug output (hidden by default) -->
+        <details style="margin-top: 24px; background: var(--surface); border-radius: 12px; border: 1px solid var(--border);">
+          <summary style="padding: 16px; cursor: pointer; font-weight: 600; color: var(--muted-light);">
+            🔧 Debug Information
+          </summary>
+          <pre id="output" style="margin: 0; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px;"></pre>
+        </details>
+      </section>
       
     </div>
 
     <script>
+      // Enhanced interactivity and loading states
+      document.addEventListener('DOMContentLoaded', function() {
+        // Add hover effects to checkbox labels
+        const checkboxLabels = document.querySelectorAll('label[style*="cursor: pointer"]');
+        checkboxLabels.forEach(label => {
+          label.addEventListener('mouseenter', function() {
+            this.style.background = 'var(--surface-hover)';
+          });
+          label.addEventListener('mouseleave', function() {
+            this.style.background = 'transparent';
+          });
+          
+          // Add click effect
+          const checkbox = this.querySelector('input[type="checkbox"]');
+          if (checkbox) {
+            checkbox.addEventListener('change', function() {
+              if (this.checked) {
+                label.style.background = 'var(--warning-yellow-bg)';
+                label.style.borderColor = 'var(--warning-yellow)';
+                label.style.border = '1px solid var(--warning-yellow)';
+              } else {
+                label.style.background = 'transparent';
+                label.style.border = 'none';
+              }
+            });
+          }
+        });
+
+        // Add form validation feedback
+        const requiredInputs = document.querySelectorAll('input[required], select[required]');
+        requiredInputs.forEach(input => {
+          input.addEventListener('blur', function() {
+            if (!this.value) {
+              this.style.borderColor = 'var(--emergency-red)';
+              this.style.boxShadow = '0 0 0 3px var(--emergency-red-bg)';
+            } else {
+              this.style.borderColor = 'var(--success-green)';
+              this.style.boxShadow = '0 0 0 3px var(--success-green-bg)';
+            }
+          });
+          
+          input.addEventListener('input', function() {
+            if (this.value) {
+              this.style.borderColor = 'var(--success-green)';
+              this.style.boxShadow = '0 0 0 3px var(--success-green-bg)';
+            }
+          });
+        });
+      });
+
+      // Loading state management
+      function setLoadingState(button, isLoading) {
+        if (isLoading) {
+          button.classList.add('loading');
+          button.disabled = true;
+        } else {
+          button.classList.remove('loading');
+          button.disabled = false;
+        }
+      }
+
       function getFormData(form) {
         const fd = new FormData(form);
         const getNum = (v) => {
@@ -342,16 +652,32 @@
 
       document.getElementById("booking-form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const payload = getFormData(e.target);
-        const res = await fetch("/api/price", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        lastPrice = data;
-        renderCards();
-        document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        setLoadingState(submitBtn, true);
+        
+        try {
+          const payload = getFormData(e.target);
+          const res = await fetch("/api/price", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          lastPrice = data;
+          renderCards();
+          document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+          
+          // Smooth scroll to results
+          document.getElementById("result-cards").scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'start' 
+          });
+        } catch (error) {
+          console.error('Pricing calculation failed:', error);
+          alert('Failed to calculate pricing. Please try again.');
+        } finally {
+          setLoadingState(submitBtn, false);
+        }
       });
 
       // Prefill date/time from query params when opened from Calendar selection
@@ -373,12 +699,16 @@
       
       // Check ambulance availability for the current form request
       document.getElementById("recommend-btn").addEventListener("click", async () => {
+        const recommendBtn = document.getElementById("recommend-btn");
+        setLoadingState(recommendBtn, true);
+        
         try {
           const form = document.getElementById("booking-form");
           const payload = getFormData(form);
           // If a quick date input exists in the DOM, prefer it (optional)
           const quickDateEl = document.getElementById("schedule-date");
           if (quickDateEl && quickDateEl.value) payload.date_of_booking = quickDateEl.value;
+          
           const res = await fetch("/api/check_availability", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -387,18 +717,25 @@
           const data = await res.json();
           lastAvailability = data;
           renderCards();
-          const pretty = JSON.stringify(data, null, 2);
-          document.getElementById("output").textContent = pretty;
+          document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+          
+          // Smooth scroll to results
+          document.getElementById("result-cards").scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'start' 
+          });
         } catch (err) {
-          console.error(err);
-          alert("Failed to check availability. Try again.");
+          console.error('Availability check failed:', err);
+          alert("Failed to check availability. Please try again.");
+        } finally {
+          setLoadingState(recommendBtn, false);
         }
       });
 
       // Book Ambulance: compute + persist booking, then show booking id and open calendar in new tab
       document.getElementById("book-btn").addEventListener("click", async () => {
         const btn = document.getElementById("book-btn");
-        btn.disabled = true;
+        setLoadingState(btn, true);
         try {
           const form = document.getElementById("booking-form");
           const payload = getFormData(form);
@@ -454,10 +791,10 @@
             alert("Booking saved.");
           }
         } catch (err) {
-          console.error(err);
+          console.error('Booking failed:', err);
           alert("Booking failed. Please try again.");
         } finally {
-          btn.disabled = false;
+          setLoadingState(btn, false);
         }
       });
     </script>
