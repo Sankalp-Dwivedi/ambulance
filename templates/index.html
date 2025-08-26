@@ -134,7 +134,7 @@
       }
       
       .form-section h2::before {
-        content: '🚨';
+        content: '';
         font-size: 24px;
       }
       
@@ -199,176 +199,177 @@
         <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <div>
             <h1 style="margin: 0; display: flex; align-items: center; gap: 16px;">
-              🚑 Ambulance Pricing & Booking
+              Ambulance Pricing & Booking
             </h1>
             <p style="margin: 8px 0 0 0; color: var(--muted); font-size: 16px; font-weight: 500;">
               Emergency medical transport booking and pricing system
             </p>
           </div>
           <div class="action-group">
-            <a href="/calendar" class="btn-link">📅 Calendar</a>
-            <a href="/schedule" class="btn-link">📋 Schedule</a>
-            <a href="/ambulances" class="btn-link">🚗 Ambulances</a>
+            <a href="/nearest-ambulance" class="btn-link">Find Nearest</a>
+            <a href="/calendar" class="btn-link">Calendar</a>
+            <a href="/schedule" class="btn-link">Schedule</a>
+            <a href="/ambulances" class="btn-link">Ambulances</a>
           </div>
         </div>
       </header>
 
       <!-- Booking Form -->
       <form id="booking-form" class="form-section">
-        <h2>📝 Booking Details</h2>
+        <h2>Booking Details</h2>
         
         <!-- Basic Information -->
         <section class="grid" style="margin-bottom: 24px;">
           <div>
-            <label>📅 Date of booking</label>
+            <label>Date of booking</label>
             <input type="date" name="date_of_booking" required />
           </div>
           <div>
-            <label>⏰ Time of booking</label>
+            <label>Time of booking</label>
             <input type="time" name="time_of_booking" required />
           </div>
           <div>
-            <label>🏥 Service type</label>
+            <label>Service type</label>
             <select name="service_type" required>
-              <option value="one_way_ae">🚨 One-way A&amp;E</option>
-              <option value="one_way_discharge_transfer">📋 One-way Discharge/Transfer</option>
-              <option value="two_way_tcu">🔄 Two-way TCU</option>
+              <option value="one_way_ae">One-way A&amp;E</option>
+              <option value="one_way_discharge_transfer">One-way Discharge/Transfer</option>
+              <option value="two_way_tcu">Two-way TCU</option>
             </select>
           </div>
           <div>
-            <label>🛣️ Trip type</label>
+            <label>Trip type</label>
             <select name="trip_type" required>
-              <option value="one_way">➡️ One-way</option>
-              <option value="two_way">🔄 Two-way</option>
+              <option value="one_way">One-way</option>
+              <option value="two_way">Two-way</option>
             </select>
           </div>
         </section>
 
         <!-- Location Information -->
-        <h3 style="margin-top: 32px; margin-bottom: 16px; color: var(--warning-yellow-light); font-size: 18px;">📍 Location Details</h3>
+        <h3 style="margin-top: 32px; margin-bottom: 16px; color: var(--warning-yellow-light); font-size: 18px;">Location Details</h3>
         <section class="grid" style="margin-bottom: 24px;">
           <div>
-            <label>📮 Pickup postal code</label>
+            <label>Pickup postal code</label>
             <input type="text" name="pickup_location_postal" placeholder="e.g., 123456" />
           </div>
           <div>
-            <label>📮 Dropoff postal code</label>
+            <label>Dropoff postal code</label>
             <input type="text" name="dropoff_location_postal" placeholder="e.g., 654321" />
           </div>
           <div>
-            <label>🏠 Full pickup address</label>
+            <label>Full pickup address</label>
             <input type="text" name="full_pickup_address" placeholder="Street, building, unit, etc." />
           </div>
           <div>
-            <label>🏠 Full dropoff address</label>
+            <label>Full dropoff address</label>
             <input type="text" name="full_dropoff_address" placeholder="Street, building, unit, etc." />
           </div>
         </section>
 
         <!-- Patient & Call Information -->
-        <h3 style="margin-top: 32px; margin-bottom: 16px; color: var(--warning-yellow-light); font-size: 18px;">👤 Patient & Call Information</h3>
+        <h3 style="margin-top: 32px; margin-bottom: 16px; color: var(--warning-yellow-light); font-size: 18px;">Patient & Call Information</h3>
         <section class="grid" style="margin-bottom: 24px;">
           <div>
-            <label>📞 Call ID</label>
+            <label>Call ID</label>
             <input type="text" name="call_id" placeholder="Optional external call ID" />
           </div>
           <div>
-            <label>⚖️ Patient weight (kg)</label>
+            <label>Patient weight (kg)</label>
             <input type="number" name="patient_body_weight_kg" min="0" step="1" placeholder="e.g., 70" />
           </div>
         </section>
 
         <fieldset>
-          <legend>🏥 Additional Medical Requirements</legend>
+          <legend>Additional Medical Requirements</legend>
           
           <!-- Numeric Requirements -->
           <div class="grid" style="margin-bottom: 20px;">
             <div>
-              <label>🫁 Oxygen (liters)</label>
+              <label>Oxygen (liters)</label>
               <input type="number" name="oxygen_liters" min="0" step="1" placeholder="e.g., 2" />
             </div>
             <div>
-              <label>⏱️ Waiting time (minutes)</label>
+              <label>Waiting time (minutes)</label>
               <input type="number" name="waiting_time_minutes" min="0" step="1" placeholder="e.g., 15" />
             </div>
           </div>
 
           <!-- Medical Requirements -->
-          <h4 style="margin: 20px 0 12px 0; color: var(--emergency-red-light); font-size: 16px;">🚨 Critical Care Requirements</h4>
+          <h4 style="margin: 20px 0 12px 0; color: var(--emergency-red-light); font-size: 16px;">Critical Care Requirements</h4>
           <div class="grid" style="margin-bottom: 20px;">
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="resuscitation_needed" style="width: auto;" /> 
-                <span>💓 Resuscitation needed</span>
+                <span>Resuscitation needed</span>
               </label>
             </div>
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="psychiatric_case" style="width: auto;" /> 
-                <span>🧠 Psychiatric case</span>
+                <span>Psychiatric case</span>
               </label>
             </div>
           </div>
 
           <!-- Equipment & Support -->
-          <h4 style="margin: 20px 0 12px 0; color: var(--warning-yellow-light); font-size: 16px;">🛠️ Equipment & Support Services</h4>
+          <h4 style="margin: 20px 0 12px 0; color: var(--warning-yellow-light); font-size: 16px;">Equipment & Support Services</h4>
           <div class="grid" style="margin-bottom: 20px;">
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="lift_landing_or_suction" style="width: auto;" /> 
-                <span>🏗️ Lift & Landing or Suction</span>
+                <span>Lift & Landing or Suction</span>
               </label>
             </div>
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="staircase_carry" style="width: auto;" /> 
-                <span>🪜 Staircase carry</span>
+                <span>Staircase carry</span>
               </label>
             </div>
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="bariatric_support" style="width: auto;" /> 
-                <span>⚖️ Bariatric support</span>
+                <span>Bariatric support</span>
               </label>
             </div>
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="escort_service" style="width: auto;" /> 
-                <span>👥 Escort service (min 2 hrs)</span>
+                <span>Escort service (min 2 hrs)</span>
               </label>
             </div>
           </div>
 
           <!-- Special Services -->
-          <h4 style="margin: 20px 0 12px 0; color: var(--medical-blue-light); font-size: 16px;">✈️ Special Services</h4>
+          <h4 style="margin: 20px 0 12px 0; color: var(--medical-blue-light); font-size: 16px;">Special Services</h4>
           <div class="grid" style="margin-bottom: 20px;">
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="special_care_terminal_discharge" style="width: auto;" /> 
-                <span>🏥 Special care / Terminal discharge</span>
+                <span>Special care / Terminal discharge</span>
               </label>
             </div>
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="hospital_to_airport_or_seaport" style="width: auto;" /> 
-                <span>✈️ Hospital to airport / seaport</span>
+                <span>Hospital to airport / seaport</span>
               </label>
             </div>
           </div>
 
           <!-- Cancellation Options -->
-          <h4 style="margin: 20px 0 12px 0; color: var(--muted-light); font-size: 16px;">❌ Cancellation Options</h4>
+          <h4 style="margin: 20px 0 12px 0; color: var(--muted-light); font-size: 16px;">Cancellation Options</h4>
           <div class="grid">
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="case_cancellation_upon_arrival" style="width: auto;" /> 
-                <span>🚪 Case cancellation upon arrival</span>
+                <span>Case cancellation upon arrival</span>
               </label>
             </div>
             <div>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border-radius: 8px; transition: background 0.2s;">
                 <input type="checkbox" name="case_cancellation_before_arrival" style="width: auto;" /> 
-                <span>⏹️ Case cancellation before arrival</span>
+                <span>Case cancellation before arrival</span>
               </label>
             </div>
           </div>
@@ -377,19 +378,20 @@
         <div class="action-bar">
           <div class="action-group">
             <button id="recommend-btn" type="button">
-              🔍 Check Availability
+              Check Availability
             </button>
             <button type="submit">
-              💰 Calculate Pricing
+              Calculate Pricing
             </button>
             <button id="book-btn" type="button">
-              📋 Book Ambulance
+              Book Ambulance
             </button>
           </div>
           <div class="action-group">
-            <a href="/calendar" class="btn-link">📅 Open Calendar</a>
-            <a href="/schedule" class="btn-link">📋 Open Schedule</a>
-            <a href="/ambulances" class="btn-link">🚗 View Ambulances</a>
+            <a href="/nearest-ambulance" class="btn-link">Find Nearest</a>
+            <a href="/calendar" class="btn-link">Open Calendar</a>
+            <a href="/schedule" class="btn-link">Open Schedule</a>
+            <a href="/ambulances" class="btn-link">View Ambulances</a>
           </div>
         </div>
       </form>
@@ -397,7 +399,7 @@
       <!-- Results Section -->
       <section style="margin-top: 40px;">
         <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
-          <h2 style="margin: 0;">📊 Booking Results</h2>
+          <h2 style="margin: 0;">Booking Results</h2>
           <div style="height: 2px; flex: 1; background: linear-gradient(90deg, var(--warning-yellow), transparent);"></div>
         </div>
         <div id="result-cards" class="cards-grid"></div>
@@ -405,7 +407,7 @@
         <!-- Debug output (hidden by default) -->
         <details style="margin-top: 24px; background: var(--surface); border-radius: 12px; border: 1px solid var(--border);">
           <summary style="padding: 16px; cursor: pointer; font-weight: 600; color: var(--muted-light);">
-            🔧 Debug Information
+            Debug Information
           </summary>
           <pre id="output" style="margin: 0; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px;"></pre>
         </details>
@@ -579,7 +581,7 @@
                 <h4>${a.ambulance_id}</h4>
                 <button type=\"button\" class=\"select-alt\" data-amb-id=\"${a.ambulance_id}\">${window.selectedAmbulance && window.selectedAmbulance.ambulance_id === a.ambulance_id ? 'Selected' : 'Select'}</button>
               </div>
-              <div class=\"tags\"><span class=\"tag type\">${(a.ambulance_type||'').replaceAll('_',' ')}</span>${a.ambulance_location ? `<span class=\\\"tag\\\">${a.ambulance_location}</span>` : ''}${a.base_postal ? `<span class=\\\"tag\\\">📍 ${a.base_postal}</span>` : ''}</div>
+              <div class=\"tags\"><span class=\"tag type\">${(a.ambulance_type||'').replaceAll('_',' ')}</span>${a.ambulance_location ? `<span class=\\\"tag\\\">${a.ambulance_location}</span>` : ''}${a.base_postal ? `<span class=\\\"tag\\\">${a.base_postal}</span>` : ''}</div>
               <div class=\"tags\">${(a.ambulance_features||[]).map(f => `<span class='tag'>${String(f).replaceAll('_',' ')}</span>`).join('')}</div>
               ${(window.selectedAmbulance && window.selectedAmbulance.ambulance_id === a.ambulance_id) ? `<div class=\\\"muted\\\"><strong>Selected as alternative</strong></div>` : (a.reason ? `<div class=\\\"muted\\\">Reason: ${a.reason.replaceAll('_',' ')}</div>` : '')}
             </div>

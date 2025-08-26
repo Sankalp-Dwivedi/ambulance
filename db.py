@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine, func, select, text
+from sqlalchemy import JSON, DateTime, Float, Integer, String, Text, create_engine, func, select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -84,6 +84,9 @@ class Ambulance(Base):
     features: Mapped[Any] = mapped_column(JSON, nullable=False)
     # Base/home postal code for the ambulance (for dispatch distance heuristics)
     base_postal: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
+    # GPS coordinates for precise distance calculations
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class Booking(Base):
@@ -101,26 +104,39 @@ class Booking(Base):
 
 
 DEFAULT_AMBULANCE_FLEET: List[Dict[str, Any]] = [
-    # Central (anchor postal 179097)
-    {"id": "AMB-SG-001", "location": "Central Singapore", "type": "small", "features": ["basic_support"], "base_postal": "179097"},
-    {"id": "AMB-SG-002", "location": "Central Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "179097"},
-    {"id": "AMB-SG-003", "location": "Central Singapore", "type": "pregnancy_support", "features": ["maternity_support", "basic_support"], "base_postal": "179097"},
+    # Central (anchor postal 179097) - Marina Bay area
+    {"id": "AMB-SG-001", "location": "Central Singapore", "type": "small", "features": ["basic_support"], "base_postal": "179097", "latitude": 1.2966, "longitude": 103.8764},
+    {"id": "AMB-SG-002", "location": "Central Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "179097", "latitude": 1.2800, "longitude": 103.8500},
+    {"id": "AMB-SG-003", "location": "Central Singapore", "type": "pregnancy_support", "features": ["maternity_support", "basic_support"], "base_postal": "179097", "latitude": 1.3048, "longitude": 103.8318},
 
-    # North (anchor postal 760106)
-    {"id": "AMB-SG-004", "location": "North Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "760106"},
-    {"id": "AMB-SG-005", "location": "North Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "760106"},
-    {"id": "AMB-SG-006", "location": "North Singapore", "type": "psychiatric_support", "features": ["psychiatric_case_ready", "basic_support"], "base_postal": "760106"},
+    # North (anchor postal 760106) - Yishun area
+    {"id": "AMB-SG-004", "location": "North Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "760106", "latitude": 1.4304, "longitude": 103.8354},
+    {"id": "AMB-SG-005", "location": "North Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "760106", "latitude": 1.4200, "longitude": 103.8400},
+    {"id": "AMB-SG-006", "location": "North Singapore", "type": "psychiatric_support", "features": ["psychiatric_case_ready", "basic_support"], "base_postal": "760106", "latitude": 1.4400, "longitude": 103.8300},
 
-    # East (anchor postal 529510)
-    {"id": "AMB-SG-007", "location": "East Singapore", "type": "pregnancy_support", "features": ["maternity_support", "basic_support"], "base_postal": "529510"},
-    {"id": "AMB-SG-008", "location": "East Singapore", "type": "psychiatric_support", "features": ["psychiatric_case_ready", "basic_support"], "base_postal": "529510"},
-    {"id": "AMB-SG-009", "location": "East Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "529510"},
+    # East (anchor postal 529510) - Bedok area
+    {"id": "AMB-SG-007", "location": "East Singapore", "type": "pregnancy_support", "features": ["maternity_support", "basic_support"], "base_postal": "529510", "latitude": 1.3236, "longitude": 103.9273},
+    {"id": "AMB-SG-008", "location": "East Singapore", "type": "psychiatric_support", "features": ["psychiatric_case_ready", "basic_support"], "base_postal": "529510", "latitude": 1.3300, "longitude": 103.9200},
+    {"id": "AMB-SG-009", "location": "East Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "529510", "latitude": 1.3150, "longitude": 103.9350},
 
-    # West (anchor postal 640123)
-    {"id": "AMB-SG-010", "location": "West Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "640123"},
-    {"id": "AMB-SG-011", "location": "West Singapore", "type": "small", "features": ["basic_support"], "base_postal": "640123"},
-    {"id": "AMB-SG-012", "location": "West Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "640123"},
+    # West (anchor postal 640123) - Jurong area
+    {"id": "AMB-SG-010", "location": "West Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "640123", "latitude": 1.3329, "longitude": 103.7436},
+    {"id": "AMB-SG-011", "location": "West Singapore", "type": "small", "features": ["basic_support"], "base_postal": "640123", "latitude": 1.3400, "longitude": 103.7300},
+    {"id": "AMB-SG-012", "location": "West Singapore", "type": "oxygen_support", "features": ["oxygen_supply", "basic_support"], "base_postal": "640123", "latitude": 1.3250, "longitude": 103.7500},
 ]
+
+
+# Approximate coordinates for anchor Singapore postal codes used in our seed data
+SINGAPORE_POSTAL_TO_LATLON: Dict[str, tuple[float, float]] = {
+    # Central Singapore (Clarke Quay / Downtown Core vicinity)
+    "179097": (1.2906, 103.8465),
+    # North Singapore (Yishun vicinity)
+    "760106": (1.4295, 103.8350),
+    # East Singapore (Tampines vicinity)
+    "529510": (1.3536, 103.9455),
+    # West Singapore (Jurong West vicinity)
+    "640123": (1.3476, 103.6980),
+}
 
 
 def init_db_and_seed() -> None:
@@ -152,6 +168,15 @@ def init_db_and_seed() -> None:
         except Exception:
             session.rollback()
             # Column likely already exists; ignore
+            
+        # Best-effort migration: ensure latitude/longitude columns exist
+        try:
+            session.execute(text("ALTER TABLE ambulances ADD COLUMN latitude FLOAT"))
+            session.execute(text("ALTER TABLE ambulances ADD COLUMN longitude FLOAT"))
+            session.commit()
+        except Exception:
+            session.rollback()
+            # Columns likely already exist; ignore
 
         existing_count = session.scalar(select(func.count()).select_from(Ambulance)) or 0
         if existing_count == 0:
@@ -178,6 +203,22 @@ def init_db_and_seed() -> None:
             except Exception:
                 session.rollback()
 
+        # Backfill latitude/longitude using known coordinates for base_postal
+        try:
+            for postal, coords in SINGAPORE_POSTAL_TO_LATLON.items():
+                lat, lon = coords
+                session.execute(
+                    text(
+                        "UPDATE ambulances "
+                        "SET latitude = :lat, longitude = :lon "
+                        "WHERE base_postal = :postal AND (latitude IS NULL OR longitude IS NULL)"
+                    ),
+                    {"lat": float(lat), "lon": float(lon), "postal": postal},
+                )
+            session.commit()
+        except Exception:
+            session.rollback()
+
 
 def fetch_ambulances(location: Optional[str] = None, type_: Optional[str] = None, feature: Optional[str] = None) -> List[Dict[str, Any]]:
     """Return ambulances with optional filters for location, type, and a required feature."""
@@ -194,7 +235,15 @@ def fetch_ambulances(location: Optional[str] = None, type_: Optional[str] = None
             rows = [r for r in rows if isinstance(r.features, list) and feature in r.features]
 
         return [
-            {"id": r.id, "location": r.location, "type": r.type, "features": r.features, "base_postal": getattr(r, "base_postal", None)}
+            {
+                "id": r.id,
+                "location": r.location,
+                "type": r.type,
+                "features": r.features,
+                "base_postal": getattr(r, "base_postal", None),
+                "latitude": getattr(r, "latitude", None),
+                "longitude": getattr(r, "longitude", None),
+            }
             for r in rows
         ]
 

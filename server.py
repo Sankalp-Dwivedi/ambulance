@@ -1,8 +1,11 @@
 import os
 from typing import Any, Dict, Optional
+import math
+import json
+from threading import Lock
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, Response
 import requests
 from flask_cors import CORS
 from datetime import datetime, timedelta
@@ -40,6 +43,59 @@ from scheduler import recommend_schedule, check_availability, _estimate_duration
 
 # Initialize database and ensure seed data exists
 init_db_and_seed()
+
+# Real-time update system using Server-Sent Events
+class RealTimeUpdates:
+    def __init__(self):
+        self.clients = set()
+        self.lock = Lock()
+    
+    def add_client(self, client_generator):
+        with self.lock:
+            self.clients.add(client_generator)
+    
+    def remove_client(self, client_generator):
+        with self.lock:
+            self.clients.discard(client_generator)
+    
+    def broadcast_search_update(self, search_data, results):
+        """Broadcast when someone performs a search"""
+        message = {
+            "type": "ambulance_search",
+            "timestamp": datetime.utcnow().isoformat(),
+            "search": {
+                "pickup_location": search_data.get("pickup_location"),
+                "pickup_date": search_data.get("pickup_date"),
+                "pickup_time": search_data.get("pickup_time"),
+                "medical_requirements": search_data.get("medical_requirements", {}),
+                "patient_weight": search_data.get("patient_weight")
+            },
+            "results": {
+                "total_found": len(results.get("ambulances", [])),
+                "suitable_count": len([a for a in results.get("ambulances", []) if a.get("suitable")]),
+                "nearest_ambulance": results.get("ambulances", [{}])[0] if results.get("ambulances") else None,
+                "all_ambulances": results.get("ambulances", [])[:10],  # Send top 10 ambulances
+                "pickup_coordinates": results.get("pickup_coordinates")
+            }
+        }
+        
+        data = f"data: {json.dumps(message)}\n\n"
+        
+        # Send to all connected clients
+        disconnected_clients = set()
+        with self.lock:
+            for client in self.clients.copy():
+                try:
+                    client(data)
+                except:
+                    disconnected_clients.add(client)
+        
+        # Clean up disconnected clients
+        with self.lock:
+            for client in disconnected_clients:
+                self.clients.discard(client)
+
+realtime_updates = RealTimeUpdates()
 
 ## No reimplementation here; we defer to ai_price inside desicion.py
 
@@ -287,6 +343,232 @@ def api_calendar_move(booking_id: int):
     return jsonify({"ok": bool(ok)}), (200 if ok else 400)
 
 
+# ---- Find Nearest Ambulance API ----
+def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate the great circle distance between two points on Earth in kilometers."""
+    # Convert decimal degrees to radians
+    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    
+    # Haversine formula
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = math.sin(dlat/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon/2)**2
+    c = 2 * math.asin(math.sqrt(a))
+    
+    # Radius of Earth in kilometers
+    r = 6371
+    return c * r
+
+
+def geocode_address(address: str) -> tuple[float, float] | None:
+    """Convert address to latitude/longitude using a geocoding service."""
+    try:
+        # Use OpenStreetMap Nominatim (free, no API key required)
+        url = "https://nominatim.openstreetmap.org/search"
+        params = {
+            "q": f"{address}, Singapore",
+            "format": "json",
+            "limit": 1,
+            "countrycodes": "sg"
+        }
+        headers = {
+            "User-Agent": "AmbulanceApp/1.0"
+        }
+        
+        response = requests.get(url, params=params, headers=headers, timeout=10)
+        if response.ok:
+            data = response.json()
+            if data and len(data) > 0:
+                result = data[0]
+                lat = float(result["lat"])
+                lon = float(result["lon"])
+                return (lat, lon)
+    except Exception as e:
+        print(f"Geocoding error: {e}")
+    
+    return None
+
+
+@app.post("/api/find-nearest-ambulance")
+def api_find_nearest_ambulance():
+    """Find the nearest available ambulances based on patient location and requirements."""
+    data = request.get_json(force=True, silent=True) or {}
+    
+    # Extract required fields
+    patient_weight = data.get("patient_weight")
+    pickup_location = data.get("pickup_location", "").strip()
+    dropoff_location = data.get("dropoff_location", "").strip()
+    pickup_date = data.get("pickup_date", "").strip()
+    pickup_time = data.get("pickup_time", "").strip()
+    medical_requirements = data.get("medical_requirements", {})
+    
+    # Validate required fields
+    if not pickup_location:
+        return jsonify({"error": "pickup_location is required"}), 400
+    
+    if not pickup_date or not pickup_time:
+        return jsonify({"error": "pickup_date and pickup_time are required"}), 400
+    
+    # Geocode pickup location
+    pickup_coords = geocode_address(pickup_location)
+    if not pickup_coords:
+        return jsonify({"error": "Could not geocode pickup location"}), 400
+    
+    pickup_lat, pickup_lon = pickup_coords
+    
+    # Get all ambulances
+    ambulances = fetch_ambulances()
+    
+    # Calculate distances and filter by availability
+    ambulance_distances = []
+    for amb in ambulances:
+        if amb.get("latitude") is None or amb.get("longitude") is None:
+            continue  # Skip ambulances without coordinates
+            
+        distance = haversine_distance(
+            pickup_lat, pickup_lon,
+            amb["latitude"], amb["longitude"]
+        )
+        
+        # Check if ambulance meets requirements
+        suitable = True
+        unsuitability_reasons = []
+        
+        # Weight-based filtering
+        if patient_weight and isinstance(patient_weight, (int, float)) and patient_weight >= 80:
+            # Heavy patient - exclude small ambulances
+            if amb.get("type") == "small":
+                suitable = False
+                unsuitability_reasons.append("Not suitable for heavy patients")
+        
+        # Medical requirement filtering
+        if medical_requirements:
+            # Pregnancy support
+            if medical_requirements.get("pregnancy_support"):
+                if amb.get("type") != "pregnancy_support":
+                    suitable = False
+                    unsuitability_reasons.append("No pregnancy support")
+            
+            # Psychiatric case
+            if medical_requirements.get("psychiatric_case"):
+                if amb.get("type") != "psychiatric_support":
+                    suitable = False
+                    unsuitability_reasons.append("No psychiatric support")
+            
+            # Resuscitation/Oxygen support
+            if medical_requirements.get("resuscitation_needed") or medical_requirements.get("oxygen_required"):
+                if amb.get("type") not in ["oxygen_support", "pregnancy_support", "psychiatric_support"]:
+                    # Only small ambulances lack advanced support
+                    suitable = False
+                    unsuitability_reasons.append("No advanced life support")
+            
+            # Special care and terminal discharge can be handled by most ambulances
+            # but we'll note if they have specific features
+            special_features = []
+            if medical_requirements.get("special_care"):
+                special_features.append("Special care")
+            if medical_requirements.get("terminal_discharge"):
+                special_features.append("Terminal discharge")
+        
+        ambulance_distances.append({
+            **amb,
+            "distance_km": round(distance, 2),
+            "suitable": suitable,
+            "unsuitability_reasons": unsuitability_reasons,
+            "pickup_coordinates": {"lat": pickup_lat, "lon": pickup_lon}
+        })
+    
+    # Sort by suitability first, then by distance (suitable + nearest first)
+    ambulance_distances.sort(key=lambda x: (not x["suitable"], x["distance_km"]))
+    
+    # Check availability for the requested date/time
+    availability_data = {
+        "date_of_booking": pickup_date,
+        "time_of_booking": pickup_time,
+        "patient_body_weight_kg": patient_weight,
+        "pickup_location_postal": "",  # We have coordinates instead
+        "dropoff_location_postal": "",
+        "service_type": "one_way_ae",  # Default
+        "trip_type": "one_way"  # Default
+    }
+    
+    availability_result = check_availability(availability_data)
+    
+    response_data = {
+        "pickup_location": pickup_location,
+        "pickup_coordinates": {"lat": pickup_lat, "lon": pickup_lon},
+        "dropoff_location": dropoff_location,
+        "pickup_date": pickup_date,
+        "pickup_time": pickup_time,
+        "patient_weight": patient_weight,
+        "medical_requirements": medical_requirements,
+        "ambulances": ambulance_distances[:10],  # Return top 10 nearest
+        "availability": availability_result,
+        "total_found": len(ambulance_distances)
+    }
+    
+    # Broadcast real-time update to all connected clients
+    try:
+        realtime_updates.broadcast_search_update(data, response_data)
+    except Exception as e:
+        print(f"Real-time broadcast error: {e}")
+    
+    return jsonify(response_data)
+
+
+@app.get("/nearest-ambulance")
+def nearest_ambulance_page():
+    """Results page showing nearest ambulances with beautiful UI."""
+    return render_template("nearest_ambulance.html")
+
+
+@app.get("/api/realtime-updates")
+def realtime_updates_stream():
+    """Server-Sent Events endpoint for real-time updates."""
+    def event_generator():
+        # Send initial connection message
+        yield f"data: {json.dumps({'type': 'connected', 'message': 'Real-time updates connected'})}\n\n"
+        
+        # Keep connection alive and wait for updates
+        import queue
+        import threading
+        
+        client_queue = queue.Queue()
+        
+        def queue_sender(data):
+            try:
+                client_queue.put(data, timeout=1)
+            except queue.Full:
+                pass
+        
+        # Add this client to the broadcast list
+        realtime_updates.add_client(queue_sender)
+        
+        try:
+            while True:
+                try:
+                    # Wait for updates with timeout to send heartbeat
+                    data = client_queue.get(timeout=30)
+                    yield data
+                except queue.Empty:
+                    # Send heartbeat to keep connection alive
+                    yield f"data: {json.dumps({'type': 'heartbeat', 'timestamp': datetime.utcnow().isoformat()})}\n\n"
+        except GeneratorExit:
+            # Client disconnected
+            realtime_updates.remove_client(queue_sender)
+    
+    return Response(
+        event_generator(),
+        mimetype='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive',
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'Cache-Control'
+        }
+    )
+
+
 
 @app.delete("/api/bookings/<int:booking_id>")
 def api_delete_booking(booking_id: int):
@@ -303,6 +585,12 @@ def ambulances_page():
 @app.get("/ambulances/<amb_id>")
 def ambulance_detail_page(amb_id: str):
     return render_template("ambulance.html", amb_id=amb_id)
+
+
+# ---- Singapore Map page showing ambulance pins ----
+@app.get("/map")
+def map_page():
+    return render_template("map.html")
 
 
 @app.get("/api/ambulances/<amb_id>")

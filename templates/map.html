@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Singapore Ambulance Map</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <style>
+      #map { width: 100%; height: 78vh; border-radius: 14px; border: 1px solid var(--border); }
+      .toolbar { display:flex; gap:8px; justify-content: space-between; align-items:center; }
+      .btn-link { text-decoration: none; display: inline-block; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--accent), #315dff); color: #fff; font-weight: 600; }
+      .legend { margin-top: 8px; color: var(--muted); font-size: .9rem; }
+      .amb-icon { font-size: 24px; line-height: 24px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+      .amb-icon .badge { position:absolute; top:-6px; right:-6px; background:#315dff; color:#fff; border-radius:999px; padding:2px 6px; font-size:10px; border:1px solid rgba(0,0,0,.25); }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="toolbar" style="margin-bottom: 12px;">
+        <h1 style="margin:0;">Ambulance Map</h1>
+        <div style="display:flex; gap:8px;">
+          <a href="/ambulances" class="btn-link">Ambulances</a>
+          <a href="/schedule" class="btn-link">Schedule</a>
+          <a href="/" class="btn-link">Home</a>
+        </div>
+      </div>
+
+      <div id="map"></div>
+      <div class="legend">Showing ambulances with known coordinates. Popups include links to view schedules.</div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+      const SG_CENTER = [1.3521, 103.8198];
+      const map = L.map('map').setView(SG_CENTER, 11);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      function isNumber(v) { return typeof v === 'number' && Number.isFinite(v); }
+
+      function ambulanceIcon(id) {
+        return L.divIcon({
+          className: 'amb-icon',
+          html: `<div style="position:relative;transform:translate(-12px,-24px);">🚑</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+          popupAnchor: [0, -12],
+        });
+      }
+
+      // Group items that have same base coordinate (rounded) and spread them around a small circle
+      function spreadOverlapping(items) {
+        const buckets = new Map();
+        for (const a of items) {
+          const key = `${(+a.latitude).toFixed(5)},${(+a.longitude).toFixed(5)}`;
+          if (!buckets.has(key)) buckets.set(key, []);
+          buckets.get(key).push(a);
+        }
+        const out = [];
+        buckets.forEach((arr) => {
+          if (arr.length === 1) { out.push(arr[0]); return; }
+          const radius = 0.0015; // ~150m
+          const step = (2 * Math.PI) / arr.length;
+          const baseLat = +arr[0].latitude;
+          const baseLon = +arr[0].longitude;
+          arr.forEach((a, i) => {
+            const angle = i * step;
+            // Roughly adjust lon by cos(lat) to keep scale consistent
+            const lat = baseLat + radius * Math.sin(angle);
+            const lon = baseLon + (radius * Math.cos(angle)) * Math.cos(baseLat * Math.PI / 180);
+            out.push({ ...a, latitude: lat, longitude: lon });
+          });
+        });
+        return out;
+      }
+
+      async function loadAmbulances() {
+        const res = await fetch('/api/ambulances');
+        if (!res.ok) throw new Error('Failed to load ambulances');
+        const data = await res.json();
+        let items = (data.ambulances || []).filter(a => isNumber(a.latitude) && isNumber(a.longitude));
+        // Spread overlapping items around same coordinate so each is visible
+        items = spreadOverlapping(items);
+
+        if (items.length === 0) return;
+
+        const markers = [];
+        for (const a of items) {
+          const m = L.marker([a.latitude, a.longitude], { icon: ambulanceIcon(a.id) }).addTo(map);
+          const features = (a.features || []).map(f => String(f).replaceAll('_',' ')).join(', ');
+          const popup = `
+            <div style="min-width:220px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                <strong>${a.id}</strong>
+                <a href="/ambulances/${encodeURIComponent(a.id)}" style="text-decoration:none;">View</a>
+              </div>
+              <div style="color:#9aa0a6;">${a.type || ''} · ${a.location || ''}</div>
+              ${a.base_postal ? `<div>📍 ${a.base_postal}</div>` : ''}
+              ${features ? `<div style="margin-top:4px;"><small>${features}</small></div>` : ''}
+            </div>
+          `;
+          m.bindPopup(popup);
+          markers.push(m);
+        }
+
+        // Fit bounds to markers while keeping a reasonable zoom
+        try {
+          const group = L.featureGroup(markers);
+          map.fitBounds(group.getBounds().pad(0.2), { maxZoom: 14 });
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      loadAmbulances().catch(err => console.error(err));
+    </script>
+  </body>
+  </html>
+
+
+
